@@ -1,0 +1,3290 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Мээримдүү — Новогодний календарь · v4.6</title>
+
+  <!-- Официальный Telegram Mini App SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Google Fonts: Cormorant Garamond (кириллица + Ү) и Montserrat -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r160 ES Modules -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      /* Вечерняя праздничная палитра (по утверждённому референсу) */
+      --bg-frame: radial-gradient(circle at 50% 35%, #123326 0%, #0B2219 52%, #071610 100%);
+      --bg-solid-screen: radial-gradient(circle at 50% 15%, rgba(16, 46, 34, 0.97) 0%, rgba(7, 22, 16, 0.99) 75%);
+      --surface-glass: rgba(11, 34, 25, 0.76);
+      --surface-glass-strong: rgba(8, 25, 18, 0.94);
+      --surface-glass-border: rgba(232, 192, 125, 0.38);
+      --nav-bg: rgba(7, 22, 16, 0.92);
+
+      --title-color: #F3D59B;
+      --title-shadow: 0 4px 16px rgba(0, 0, 0, 0.58);
+      --text-primary: #F5E6CA;
+      --text-secondary: #B9B29F;
+      --accent-gold: #E8C07D;
+      --accent-gold-strong: #F3D59B;
+      --accent-gold-deep: #B8863B;
+      --cta-gradient: linear-gradient(180deg, #F0CE8D 0%, #C89643 100%);
+      --text-espresso: #2B1D14;
+
+      --parchment-top: #F3E5CE;
+      --parchment-bottom: #E5D0B1;
+      --track-bg: rgba(7, 22, 16, 0.72);
+      --pill-bg: rgba(11, 34, 25, 0.78);
+      --row-bg: rgba(7, 22, 16, 0.48);
+      --row-me-bg: rgba(232, 192, 125, 0.16);
+      --header-mist: linear-gradient(180deg, rgba(7, 22, 16, 0.58) 0%, rgba(7, 22, 16, 0.22) 68%, rgba(7, 22, 16, 0) 100%);
+      --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Дневная зимняя палитра (переключатель День / Вечер) */
+    .phone-frame.day-mode {
+      --bg-frame: linear-gradient(180deg, #B9D5CE 0%, #D9E8E3 46%, #F2ECE1 100%);
+      --bg-solid-screen: linear-gradient(180deg, #EAF3EE 0%, #F5F2E9 55%, #F9F6EE 100%);
+      --surface-glass: rgba(255, 252, 245, 0.80);
+      --surface-glass-strong: rgba(255, 252, 246, 0.96);
+      --surface-glass-border: rgba(184, 134, 59, 0.38);
+      --nav-bg: rgba(246, 249, 244, 0.90);
+
+      --title-color: #1E2816;
+      --title-shadow: 0 2px 14px rgba(255, 252, 245, 0.85);
+      --text-primary: #1E2816;
+      --text-secondary: #4D5A47;
+      --accent-gold: #A6752A;
+      --accent-gold-strong: #8F611C;
+      --track-bg: rgba(30, 40, 22, 0.14);
+      --pill-bg: rgba(255, 252, 245, 0.84);
+      --row-bg: rgba(255, 255, 255, 0.68);
+      --row-me-bg: rgba(232, 192, 125, 0.28);
+      --header-mist: linear-gradient(180deg, rgba(242, 236, 225, 0.80) 0%, rgba(217, 232, 227, 0.38) 68%, rgba(217, 232, 227, 0) 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #163026 0%, #091611 65%, #040B08 100%);
+      font-family: 'Montserrat', sans-serif;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Рамка смартфона 390x844 на десктопе, 100% на мобильных */
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: min(844px, 96vh);
+      border-radius: 42px;
+      overflow: hidden;
+      background: var(--bg-frame);
+      color: var(--text-primary);
+      box-shadow:
+        0 0 0 8px #18211D,
+        0 0 0 10px rgba(232, 192, 125, 0.36),
+        0 30px 90px rgba(0, 0, 0, 0.78);
+      transform: translateZ(0);
+      transition: background 0.75s var(--ease-smooth), color 0.45s var(--ease-smooth);
+    }
+
+    @media (max-width: 480px) {
+      .phone-frame {
+        width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+      z-index: 1;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    /* Экраны */
+    .screen {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.32s var(--ease-smooth), transform 0.32s var(--ease-smooth), visibility 0.32s;
+    }
+    .screen:not(.active),
+    .screen:not(.active) * {
+      pointer-events: none !important;
+    }
+    .screen.active {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+      z-index: 20;
+    }
+    .screen.active.pass-through { pointer-events: none; }
+    .screen.active.pass-through .interactive { pointer-events: auto; }
+    #screen-task.active { z-index: 35; }
+
+    .screen-solid {
+      background: var(--bg-solid-screen);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transition: background 0.55s var(--ease-smooth);
+    }
+
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 16px 96px;
+      scrollbar-width: none;
+    }
+    .scroll-area::-webkit-scrollbar { display: none; }
+
+    .font-serif { font-family: 'Cormorant Garamond', Georgia, serif; }
+
+    .header-backdrop-mist {
+      background: var(--header-mist);
+      padding-bottom: 12px;
+      transition: background 0.6s var(--ease-smooth);
+    }
+
+    /* Верхняя панель */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) 12px 8px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 700;
+      font-size: 14.5px;
+      letter-spacing: 0.08em;
+      color: var(--title-color);
+      transition: color 0.45s;
+      white-space: nowrap;
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .theme-toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 8px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--surface-glass-border);
+      color: var(--text-primary);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s var(--ease-smooth);
+    }
+    .theme-toggle-pill:active { transform: scale(0.95); }
+    .theme-toggle-pill svg { color: var(--accent-gold-strong); flex-shrink: 0; }
+
+    .points-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 5px 8px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--surface-glass-border);
+      color: var(--accent-gold-strong);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--surface-glass-border);
+      color: var(--accent-gold-strong);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s, background 0.35s, opacity 0.2s;
+    }
+    .icon-btn:active { transform: scale(0.93); }
+    .icon-btn.muted { opacity: 0.52; }
+
+    .glass-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--surface-glass-border);
+      border-radius: 22px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+      transition: background 0.55s var(--ease-smooth), border-color 0.45s;
+    }
+
+    .btn-gold {
+      width: 100%;
+      min-height: 46px;
+      padding: 11px 18px;
+      border: none;
+      border-radius: 999px;
+      background: var(--cta-gradient);
+      color: var(--text-espresso);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(184, 134, 59, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+      transition: transform 0.2s var(--ease-smooth), opacity 0.25s;
+    }
+    .btn-gold:active { transform: scale(0.98); }
+    .btn-gold:disabled { opacity: 0.55; cursor: default; box-shadow: none; }
+
+    .btn-outline {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      border: 1px solid var(--surface-glass-border);
+      color: var(--text-primary);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .btn-outline:hover { border-color: var(--accent-gold); }
+    .btn-outline.active-qa {
+      border-color: var(--accent-gold-strong);
+      background: var(--row-me-bg);
+      color: var(--accent-gold-strong);
+    }
+
+    /* =====================================================================
+       ЭКРАН 1: ПРИВЕТСТВИЕ (ОНБОРДИНГ)
+       ===================================================================== */
+    .onboarding-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 26px 20px max(24px, env(safe-area-inset-bottom));
+      text-align: center;
+    }
+    .onboarding-hero { display: flex; flex-direction: column; align-items: center; margin-top: 8px; }
+    .onboarding-brand {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 23px; font-weight: 700; letter-spacing: 0.14em; color: var(--title-color); margin-top: 8px;
+    }
+    .onboarding-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 34px; line-height: 1.08; color: var(--title-color); margin-top: 14px;
+    }
+    .onboarding-desc {
+      font-size: 12.5px; line-height: 1.55; color: var(--text-primary); margin-top: 10px; max-width: 310px;
+    }
+    .trajectory-label {
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent-gold-strong); margin-bottom: 10px; font-weight: 700;
+    }
+    .trajectory-grid { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .trajectory-card {
+      text-align: left; padding: 13px 15px; border-radius: 18px;
+      background: var(--surface-glass); border: 1.5px solid var(--surface-glass-border);
+      cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      transition: all 0.25s var(--ease-smooth);
+    }
+    .trajectory-card.selected {
+      background: var(--row-me-bg); border-color: var(--accent-gold-strong);
+    }
+    .trajectory-card h3 { font-size: 13.5px; font-weight: 600; margin-bottom: 3px; color: var(--text-primary); }
+    .trajectory-card p { font-size: 11px; color: var(--text-secondary); line-height: 1.35; }
+    .radio-dot {
+      width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--accent-gold);
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    }
+    .trajectory-card.selected .radio-dot::after {
+      content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-gold-strong);
+    }
+
+    /* =====================================================================
+       ЭКРАН 2: КАЛЕНДАРЬ (ГЛАВНЫЙ ЭКРАН)
+       ===================================================================== */
+    .cal-header-block { padding: 0 16px; text-align: center; flex-shrink: 0; }
+    .cal-title {
+      font-family: 'Cormorant Garamond', serif; font-weight: 700; font-size: 31px; line-height: 1.02;
+      color: var(--title-color); text-shadow: var(--title-shadow);
+      transition: color 0.45s, text-shadow 0.45s;
+    }
+    .cal-subtitle { font-size: 11.5px; color: var(--text-primary); margin-top: 3px; font-weight: 500; opacity: 0.9; }
+    .progress-meta {
+      display: flex; align-items: center; justify-content: space-between; margin-top: 9px;
+      font-size: 11.5px; font-weight: 600; color: var(--text-primary);
+    }
+    .meta-divider {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 10px;
+    }
+    .meta-divider::before, .meta-divider::after {
+      content: ''; height: 1px; flex: 1;
+      background: linear-gradient(90deg, transparent, var(--accent-gold), transparent);
+      opacity: 0.65;
+    }
+    .progress-track {
+      width: 100%; height: 6px; border-radius: 999px; background: var(--track-bg);
+      border: 1px solid var(--surface-glass-border); margin-top: 6px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; width: 0%; border-radius: 999px;
+      background: linear-gradient(90deg, #B8863B 0%, #F0CE8D 100%);
+      transition: width 0.5s var(--ease-smooth);
+    }
+    .lives-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 7px; }
+    .lives-label { font-size: 11.5px; font-weight: 600; color: var(--text-primary); }
+    .baubles-tray {
+      display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px;
+      border-radius: 999px; background: var(--pill-bg); border: 1px solid var(--surface-glass-border);
+    }
+    .life-bauble { width: 20px; height: 20px; transition: transform 0.35s, opacity 0.35s; }
+    .life-bauble.lost { opacity: 0.45; transform: scale(0.88); }
+
+    .cal-3d-spacer { flex: 1; position: relative; min-height: 165px; }
+    .reset-cam-fab {
+      position: absolute; right: 14px; bottom: 8px; padding: 5px 10px; border-radius: 999px;
+      background: var(--pill-bg); backdrop-filter: blur(12px);
+      border: 1px solid var(--surface-glass-border); color: var(--text-primary);
+      font-size: 10.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+    }
+
+    /* Всплывающий «Снежок заботы» */
+    .snowball-orb {
+      position: absolute; left: 18px; top: 22%; z-index: 22; display: none;
+      align-items: center; gap: 8px; padding: 7px 13px 7px 8px; border-radius: 999px;
+      background: rgba(255, 253, 248, 0.92);
+      border: 1.5px solid #C89643;
+      box-shadow: 0 0 22px rgba(232, 192, 125, 0.55), 0 8px 22px rgba(0, 0, 0, 0.25);
+      cursor: pointer; animation: snowballFloat 3.2s ease-in-out infinite;
+    }
+    .snowball-orb.visible { display: inline-flex; }
+    .snowball-sphere {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #FFFFFF 0%, #E5F1F5 55%, #B8CED6 100%);
+      box-shadow: inset -3px -3px 6px rgba(11, 34, 25, 0.22), 0 0 10px rgba(255, 255, 255, 0.8);
+      flex-shrink: 0;
+    }
+    .snowball-label { font-size: 11px; font-weight: 700; color: #1E2816; }
+    @keyframes snowballFloat {
+      0%, 100% { transform: translate(0, 0) rotate(-1deg); }
+      50% { transform: translate(10px, -8px) rotate(1.5deg); }
+    }
+
+    .today-card { margin: 0 14px 76px; padding: 12px 14px; flex-shrink: 0; }
+    .today-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .today-kicker { font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; color: var(--accent-gold-strong); text-transform: uppercase; }
+    .today-title { font-family: 'Cormorant Garamond', serif; font-size: 21px; font-weight: 700; line-height: 1.1; margin-top: 2px; color: var(--text-primary); }
+    .today-sub { font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+
+    /* =====================================================================
+       ЭКРАН 3: ОТКРЫТОЕ ЗАДАНИЕ (КРЕМОВЫЙ ПЕРГАМЕНТ)
+       ===================================================================== */
+    .task-top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) 16px 8px; flex-shrink: 0;
+    }
+    .parchment-card {
+      position: relative; margin-top: 18px; padding: 32px 16px 18px; border-radius: 26px;
+      background: linear-gradient(180deg, var(--parchment-top) 0%, var(--parchment-bottom) 100%);
+      color: var(--text-espresso); border: 2px solid rgba(200, 150, 67, 0.72);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+    }
+    .lotus-medallion {
+      position: absolute; top: -22px; left: 50%; transform: translateX(-50%);
+      width: 46px; height: 46px; border-radius: 50%; background: var(--parchment-top);
+      border: 2px solid #C89643; display: flex; align-items: center; justify-content: center;
+      color: #6B4A27; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+    }
+    .parchment-title { font-family: 'Cormorant Garamond', serif; font-size: 27px; font-weight: 700; text-align: center; line-height: 1.1; color: var(--text-espresso); }
+    .parchment-sub { font-size: 12px; text-align: center; color: #5E4530; margin-top: 4px; }
+
+    .video-box {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 15px; overflow: hidden;
+      margin-top: 14px; background: radial-gradient(circle at 65% 40%, #6D4423 0%, #2C1B10 65%, #160D08 100%);
+      border: 1px solid rgba(94, 69, 48, 0.35); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; cursor: pointer;
+    }
+    .video-play-btn {
+      width: 48px; height: 48px; border-radius: 50%; background: rgba(243, 229, 206, 0.92);
+      color: var(--text-espresso); display: flex; align-items: center; justify-content: center;
+    }
+    .video-caption { margin-top: 7px; font-size: 11px; color: #F5E6CA; }
+    .video-duration {
+      position: absolute; right: 9px; bottom: 9px; padding: 2px 7px; border-radius: 6px;
+      background: rgba(11, 34, 25, 0.8); color: #F3D59B; font-size: 10px; font-weight: 600;
+    }
+    .video-progress-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, 0.2); }
+    .video-progress-fill { height: 100%; width: 0%; background: #E8C07D; transition: width 0.25s linear; }
+
+    .lesson-section { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; }
+    .lesson-icon {
+      width: 28px; height: 28px; border-radius: 50%; background: rgba(107, 74, 39, 0.14);
+      color: #5E4530; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .lesson-section h4 { font-size: 13.5px; font-weight: 700; margin-bottom: 2px; color: var(--text-espresso); }
+    .lesson-section p { font-size: 12px; line-height: 1.45; color: #4A3625; }
+
+    /* Обязательная рефлексия */
+    .reflection-box {
+      margin-top: 16px; padding: 13px; border-radius: 16px;
+      background: rgba(107, 74, 39, 0.08); border: 1.5px solid rgba(107, 74, 39, 0.24);
+      transition: border-color 0.25s, background 0.25s;
+    }
+    .reflection-box.needs-attention {
+      border-color: #9E1F28;
+      background: rgba(158, 31, 40, 0.08);
+    }
+    .reflection-title { font-size: 12.5px; font-weight: 700; color: var(--text-espresso); margin-bottom: 4px; }
+    .reflection-hint { font-size: 11px; color: #5E4530; margin-bottom: 9px; line-height: 1.4; }
+    .reflection-alert {
+      display: none;
+      margin-bottom: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(158, 31, 40, 0.12);
+      color: #7D171E;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .reflection-alert.show { display: block; }
+    .mood-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .mood-chip {
+      padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(107, 74, 39, 0.35);
+      background: rgba(255, 255, 255, 0.68); color: var(--text-espresso);
+      font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+    }
+    .mood-chip.selected { background: #1E2816; color: #F3D59B; border-color: #1E2816; }
+    .reflection-textarea {
+      width: 100%; min-height: 70px; padding: 10px 12px; border-radius: 12px;
+      border: 1.5px solid rgba(107, 74, 39, 0.32); background: rgba(255, 252, 246, 0.92);
+      color: var(--text-espresso); font-family: 'Montserrat', sans-serif; font-size: 12.5px;
+      line-height: 1.45; resize: none; outline: none; user-select: text; -webkit-user-select: text;
+    }
+    .reflection-textarea:focus { border-color: #1E2816; background: #FFFFFF; }
+    .reflection-counter { margin-top: 5px; font-size: 10.5px; color: #6B4A27; display: flex; justify-content: space-between; }
+
+    .task-actions { margin-top: 15px; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+    .btn-link-dark {
+      background: none; border: none; color: #5E4530; font-family: 'Montserrat', sans-serif;
+      font-size: 12.5px; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 4px 10px;
+    }
+
+    /* =====================================================================
+       ЭКРАН 4: ЁЛКА 360°
+       ===================================================================== */
+    .tree-header { text-align: center; padding: 4px 16px 0; }
+    .tree-title {
+      font-family: 'Cormorant Garamond', serif; font-size: 31px; font-weight: 700;
+      color: var(--title-color); text-shadow: var(--title-shadow);
+    }
+    .tree-sub { font-size: 12px; color: var(--text-primary); margin-top: 3px; font-weight: 500; }
+    .tree-bottom-card { margin: 0 14px 76px; padding: 13px; }
+    .tree-controls-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+    .finale-gift-preview { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--surface-glass-border); }
+    .finale-gift-preview.visible { display: block; }
+
+    /* =====================================================================
+       ЭКРАНЫ 5–8: ПОДАРКИ, БАЛЛЫ, СООБЩЕСТВО + ТОП-5, ПРОФИЛЬ
+       ===================================================================== */
+    .section-title { font-family: 'Cormorant Garamond', serif; font-size: 27px; font-weight: 700; color: var(--title-color); margin-bottom: 4px; }
+    .section-sub { font-size: 12px; color: var(--text-secondary); line-height: 1.45; margin-bottom: 14px; }
+    .info-banner {
+      padding: 11px 13px; border-radius: 15px; background: var(--row-me-bg);
+      border: 1px solid var(--surface-glass-border); font-size: 11.5px; line-height: 1.45; margin-bottom: 12px; color: var(--text-primary);
+    }
+
+    .course-card { padding: 13px; margin-bottom: 9px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .course-card h3 { font-size: 13.5px; font-weight: 600; margin-bottom: 3px; color: var(--text-primary); }
+    .course-card p { font-size: 11px; color: var(--text-secondary); line-height: 1.38; }
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
+      border-radius: 999px; font-size: 10px; font-weight: 600; margin-top: 7px;
+    }
+    .status-chip.eligible { background: rgba(200, 150, 67, 0.18); color: var(--accent-gold-strong); border: 1px solid var(--surface-glass-border); }
+    .status-chip.lost { background: rgba(158, 31, 40, 0.16); color: #A62630; border: 1px solid rgba(158, 31, 40, 0.35); }
+    .phone-frame:not(.day-mode) .status-chip.lost { color: #F2B5BA; }
+
+    /* Рейтинг Топ-5 */
+    .leaderboard-card { padding: 14px; margin-top: 12px; }
+    .lb-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 9px 11px; border-radius: 14px; margin-bottom: 7px;
+      background: var(--row-bg); border: 1px solid var(--surface-glass-border);
+    }
+    .lb-row:last-child { margin-bottom: 0; }
+    .lb-row.me {
+      background: var(--row-me-bg);
+      border: 1.5px solid #C89643;
+      box-shadow: 0 6px 18px rgba(184, 134, 59, 0.2);
+    }
+    .lb-rank {
+      width: 26px; height: 26px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11.5px; font-weight: 700; flex-shrink: 0;
+      background: rgba(184, 134, 59, 0.16); color: var(--accent-gold-strong);
+    }
+    .lb-rank.top1 { background: linear-gradient(135deg, #F6DC9E, #B8863B); color: #2B1D14; }
+    .lb-rank.top2 { background: linear-gradient(135deg, #E2E8F0, #94A3B8); color: #1E293B; }
+    .lb-rank.top3 { background: linear-gradient(135deg, #E2A97A, #9C5A2B); color: #2B1D14; }
+
+    .me-badge {
+      display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px;
+      background: linear-gradient(180deg, #F0CE8D 0%, #C89643 100%);
+      color: #2B1D14; font-size: 9.5px; font-weight: 700; margin-left: 6px; vertical-align: middle;
+    }
+
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 12px; }
+    .stat-box { padding: 12px; text-align: center; }
+    .stat-box .num { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 700; color: var(--accent-gold-strong); }
+    .stat-box .lbl { font-size: 10.5px; color: var(--text-secondary); margin-top: 2px; }
+
+    .diary-item {
+      padding: 11px 12px; border-radius: 14px; background: var(--row-bg);
+      border: 1px solid var(--surface-glass-border); margin-bottom: 8px;
+    }
+    .diary-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--accent-gold-strong); font-weight: 600; margin-bottom: 4px; }
+    .diary-text { font-size: 12px; line-height: 1.42; color: var(--text-primary); }
+
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 13px; gap: 12px; }
+    .switch {
+      position: relative; width: 42px; height: 23px; border-radius: 999px;
+      background: rgba(120, 130, 120, 0.35); border: 1px solid var(--surface-glass-border);
+      cursor: pointer; flex-shrink: 0; transition: background 0.25s;
+    }
+    .switch.on { background: #C89643; }
+    .switch::after {
+      content: ''; position: absolute; top: 2px; left: 2px; width: 17px; height: 17px;
+      border-radius: 50%; background: #FFFFFF; transition: transform 0.25s var(--ease-smooth);
+    }
+    .switch.on::after { transform: translateX(19px); }
+
+    /* Нижняя навигация */
+    .bottom-nav {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
+      display: none; grid-template-columns: repeat(5, 1fr);
+      padding: 7px 6px max(9px, env(safe-area-inset-bottom));
+      background: var(--nav-bg); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border-top: 1px solid var(--surface-glass-border);
+      transition: background 0.5s var(--ease-smooth);
+    }
+    .bottom-nav.visible { display: grid; }
+    .nav-item {
+      background: none; border: none; color: var(--text-secondary);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      font-family: 'Montserrat', sans-serif; font-size: 10px; font-weight: 500; cursor: pointer; padding: 4px 2px;
+      transition: color 0.2s;
+    }
+    .nav-item.active { color: var(--accent-gold-strong); font-weight: 700; }
+
+    /* Модалки */
+    .modal-backdrop {
+      position: absolute; inset: 0; z-index: 45; background: rgba(7, 22, 16, 0.65);
+      opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .modal-sheet {
+      position: absolute; left: 14px; right: 14px; top: 50%; transform: translateY(-46%) scale(0.95);
+      z-index: 50; padding: 18px; border-radius: 24px;
+      background: var(--surface-glass-strong); border: 1.5px solid var(--accent-gold);
+      color: var(--text-primary);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      opacity: 0; pointer-events: none; transition: all 0.28s var(--ease-smooth);
+    }
+    .modal-sheet.open { transform: translateY(-50%) scale(1); opacity: 1; pointer-events: auto; }
+
+    .toast {
+      position: absolute; top: 58px; left: 50%; transform: translateX(-50%) translateY(-8px);
+      z-index: 60; background: var(--surface-glass-strong); border: 1px solid var(--accent-gold);
+      color: var(--text-primary); padding: 8px 14px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; white-space: nowrap; max-width: 92%;
+      overflow: hidden; text-overflow: ellipsis; opacity: 0; pointer-events: none;
+      transition: all 0.3s var(--ease-smooth); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    #webgl-fallback {
+      position: absolute; inset: 0; z-index: 70; display: none;
+      align-items: center; justify-content: center; padding: 24px; background: var(--bg-solid-screen); text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- Фоновая музыка (30% громкости; при отсутствии mp3 бесшовно включается встроенный Web Audio lo-fi / music-box фон) -->
+  <audio id="bg-music" src="./assets/Cocoa_by_the_Window.mp3" loop preload="none"></audio>
+
+  <div class="phone-frame" id="app-frame">
+    <div id="canvas-container"></div>
+    <div id="toast" class="toast" role="status"></div>
+
+    <!-- ===================================================================
+         ЭКРАН 1: ПРИВЕТСТВИЕ (ОНБОРДИНГ)
+         =================================================================== -->
+    <section id="screen-onboarding" class="screen screen-solid" aria-label="Приветствие">
+      <div class="onboarding-wrap">
+        <div class="onboarding-hero">
+          <svg width="62" height="62" viewBox="0 0 64 64" fill="none" aria-label="Мээримдүү">
+            <circle cx="32" cy="32" r="29" stroke="currentColor" style="color:var(--accent-gold-strong);" stroke-width="2.2" />
+            <path d="M32 15V49M29 18C27 13 24 11 21 11M35 18C37 13 40 11 43 11" stroke="currentColor" style="color:var(--accent-gold-strong);" stroke-width="2.1" stroke-linecap="round"/>
+            <path d="M32 26C25 17 13 17 11 26C9 33 17 37 24 35C18 39 14 45 19 50C24 54 30 48 32 42" stroke="currentColor" style="color:var(--accent-gold-strong);" stroke-width="2.1" stroke-linecap="round"/>
+            <path d="M32 26C39 17 51 17 53 26C55 33 47 37 40 35C46 39 50 45 45 50C40 54 34 48 32 42" stroke="currentColor" style="color:var(--accent-gold-strong);" stroke-width="2.1" stroke-linecap="round"/>
+          </svg>
+          <div class="onboarding-brand">МЭЭРИМДҮҮ</div>
+          <h1 class="onboarding-title">Новогодний<br/>календарь</h1>
+          <p class="onboarding-desc">
+            10–15 минут в день, которые вы посвящаете себе. Каждый день открывается одно новое окошко домика.
+          </p>
+        </div>
+
+        <div>
+          <div class="trajectory-label">Выберите вашу траекторию</div>
+          <div class="trajectory-grid">
+            <div class="trajectory-card selected" data-trajectory="PREGNANCY">
+              <div>
+                <h3>Беременность</h3>
+                <p>Мягкая опора, спокойствие и забота о себе в ожидании малыша</p>
+              </div>
+              <div class="radio-dot"></div>
+            </div>
+            <div class="trajectory-card" data-trajectory="POSTPARTUM">
+              <div>
+                <h3>Послеродовое восстановление</h3>
+                <p>Бережное восстановление ресурса и поддержка молодой мамы</p>
+              </div>
+              <div class="radio-dot"></div>
+            </div>
+          </div>
+
+          <button type="button" id="btn-start-journey" class="btn-gold">
+            <span>Начать путь</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ЭКРАН 2: ГЛАВНЫЙ ЭКРАН — КАЛЕНДАРЬ
+         =================================================================== -->
+    <section id="screen-calendar" class="screen pass-through active" aria-label="Календарь">
+      <div class="header-backdrop-mist">
+        <header class="top-bar interactive">
+          <div class="brand-lockup">
+            <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <circle cx="32" cy="32" r="29" stroke="currentColor" style="color:var(--accent-gold-strong);" stroke-width="2.4" />
+              <path d="M32 16V48M29 18C27 13 24 11 21 11M35 18C37 13 40 11 43 11" stroke="currentColor" style="color:var(--accent-gold-strong);" stroke-width="2.1" stroke-linecap="round"/>
+              <path d="M32 26C25 17 13 17 11 26C9 33 17 37 24 35C18 39 14 45 19 50C24 54 30 48 32 42" stroke="currentColor" style="color:var(--accent-gold-strong);" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M32 26C39 17 51 17 53 26C55 33 47 37 40 35C46 39 50 45 45 50C40 54 34 48 32 42" stroke="currentColor" style="color:var(--accent-gold-strong);" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <span class="brand-title">МЭЭРИМДҮҮ</span>
+          </div>
+
+          <div class="top-right">
+            <button type="button" id="btn-theme-toggle" class="theme-toggle-pill" aria-label="Переключить День / Вечер">
+              <svg id="icon-theme-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></svg>
+              <span id="label-theme-toggle">Вечер</span>
+            </button>
+
+            <button type="button" id="btn-sound-toggle" class="icon-btn" aria-label="Звук и музыка" title="Звук и музыка (30%)">
+              <svg id="icon-sound-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"></svg>
+            </button>
+
+            <button type="button" id="btn-top-points" class="points-pill" aria-label="Баллы">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              <span id="hud-points-val">0</span>
+            </button>
+
+            <button type="button" id="btn-qa-toggle" class="icon-btn" aria-label="QA панель" title="QA-панель">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="cal-header-block">
+          <h2 class="cal-title">Новогодний<br/>календарь</h2>
+          <div class="cal-subtitle">10 дней заботы о себе</div>
+
+          <div class="progress-meta">
+            <span id="hud-day-text">День 1 из 10</span>
+            <span class="meta-divider">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent-gold-strong);"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2z"/></svg>
+            </span>
+            <span style="display:inline-flex;align-items:center;gap:4px;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--accent-gold-strong);" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              10–15 минут
+            </span>
+          </div>
+
+          <div class="progress-track">
+            <div id="hud-progress-fill" class="progress-fill"></div>
+          </div>
+
+          <div class="lives-row">
+            <span class="lives-label">Твои шарики:</span>
+            <div id="hud-baubles" class="baubles-tray"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D-область + Снежок заботы -->
+      <div class="cal-3d-spacer">
+        <button type="button" id="snowball-orb" class="snowball-orb interactive" aria-label="Открыть снежок заботы">
+          <span class="snowball-sphere"></span>
+          <span class="snowball-label">Снежок заботы</span>
+        </button>
+
+        <button type="button" id="btn-reset-cam-cal" class="reset-cam-fab interactive">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          Ракурс
+        </button>
+      </div>
+
+      <!-- Карточка «Сегодняшнее задание» -->
+      <div class="glass-card today-card interactive">
+        <div class="today-top">
+          <div>
+            <div id="today-kicker" class="today-kicker">СЕГОДНЯШНЕЕ ЗАДАНИЕ · ДЕНЬ 1</div>
+            <div id="today-title" class="today-title">Время для себя</div>
+            <div id="today-sub" class="today-sub">Уделите 10–15 минут спокойной заботе о себе</div>
+          </div>
+          <svg width="56" height="52" viewBox="0 0 64 60" fill="none" style="flex-shrink:0;" aria-hidden="true">
+            <defs><linearGradient id="cupGrad" x1="12" y1="22" x2="48" y2="52" gradientUnits="userSpaceOnUse"><stop stop-color="#F2D7B6"/><stop offset="1" stop-color="#B98A63"/></linearGradient></defs>
+            <rect x="37" y="9" width="4" height="18" rx="2" transform="rotate(20 37 9)" fill="#7A4424"/>
+            <rect x="42" y="11" width="3.5" height="16" rx="1.7" transform="rotate(28 42 11)" fill="#93552F"/>
+            <path d="M47 28C54 28 56 38 47 41" stroke="#D7AE86" stroke-width="4" stroke-linecap="round"/>
+            <path d="M12 24H48V38C48 47 40 52 30 52C20 52 12 47 12 38V24Z" fill="url(#cupGrad)"/>
+            <ellipse cx="30" cy="24" rx="18" ry="5.5" fill="#5A301A"/>
+            <rect x="18" y="19" width="7" height="5" rx="2" fill="#FFF8EE"/>
+            <rect x="26" y="20" width="7" height="5" rx="2" fill="#F5E6D3"/>
+            <rect x="34" y="19" width="6.5" height="5" rx="2" fill="#FFF8EE"/>
+          </svg>
+        </div>
+        <button type="button" id="btn-open-today" class="btn-gold">
+          <span id="btn-open-today-text">Открыть задание</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ЭКРАН 3: ОТКРЫТОЕ ЗАДАНИЕ + ОБЯЗАТЕЛЬНАЯ РЕФЛЕКСИЯ
+         =================================================================== -->
+    <section id="screen-task" class="screen screen-solid" aria-label="Открытое задание">
+      <div class="task-top-bar">
+        <button type="button" id="btn-task-back" class="icon-btn" aria-label="Назад">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span id="task-header-day" style="font-size:13.5px;font-weight:600;">День 1 из 10</span>
+        <button type="button" id="btn-task-close" class="icon-btn" aria-label="Закрыть">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="scroll-area" style="padding-bottom: 30px;">
+        <div class="parchment-card">
+          <div class="lotus-medallion" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 4C9.5 8 9.5 13 12 17C14.5 13 14.5 8 12 4Z"/>
+              <path d="M12 17C8 15.5 5.5 12 5 8C8.5 9 10.5 11.5 12 17Z"/>
+              <path d="M12 17C16 15.5 18.5 12 19 8C15.5 9 13.5 11.5 12 17Z"/>
+              <path d="M4 18C8 19.5 16 19.5 20 18"/>
+            </svg>
+          </div>
+
+          <h2 id="task-title" class="parchment-title">Время для себя</h2>
+          <p id="task-subtitle" class="parchment-sub">Маленький шаг к большому ресурсу</p>
+
+          <div id="demo-video-box" class="video-box" role="button" tabindex="0">
+            <div class="video-play-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"/></svg>
+            </div>
+            <div id="video-status-text" class="video-caption">Нажмите для демо-просмотра урока</div>
+            <div class="video-duration">10:00</div>
+            <div class="video-progress-bar"><div id="video-progress-fill" class="video-progress-fill"></div></div>
+          </div>
+
+          <div class="lesson-section">
+            <div class="lesson-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 4 20 12 6 20 6 4"/></svg></div>
+            <div>
+              <h4>Видеоурок</h4>
+              <p>Образовательный урок команды «Мээримдүү». Реальное видео и текст загружаются через админ-панель.</p>
+            </div>
+          </div>
+
+          <div class="lesson-section">
+            <div class="lesson-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 10c3 0 5 2 7 5 2-3 4-5 7-5"/></svg></div>
+            <div>
+              <h4>Практика</h4>
+              <p>Спокойная 5-минутная практика заботы о себе. После выполнения на вашу ёлочку полетит игрушка: <strong id="task-toy-label">Ажурная бабочка</strong>.</p>
+            </div>
+          </div>
+
+          <!-- Блок рефлексии с быстрыми чипами-подсказками -->
+          <div id="reflection-box" class="reflection-box">
+            <div class="reflection-title">Что почувствовала до и после практики?</div>
+            <div class="reflection-hint">Напишите короткий отклик или выберите быструю подсказку ниже:</div>
+            <div id="reflection-alert" class="reflection-alert">Пожалуйста, напишите пару слов о своих ощущениях или выберите подсказку ниже</div>
+            <div class="mood-chips" id="mood-chips">
+              <button type="button" class="mood-chip" data-text="Стало спокойнее и тише внутри">Стало спокойнее</button>
+              <button type="button" class="mood-chip" data-text="Почувствовала приятное тепло">Почувствовала тепло</button>
+              <button type="button" class="mood-chip" data-text="Тело мягко расслабилось">Тело расслабилось</button>
+              <button type="button" class="mood-chip" data-text="Появилось больше внутренней опоры">Больше опоры</button>
+            </div>
+            <textarea id="reflection-input" class="reflection-textarea" maxlength="280" placeholder="Поделитесь коротко: как было до и как после практики?"></textarea>
+            <div class="reflection-counter">
+              <span id="reflection-hint-status">Короткий отклик сохранится в вашем дневнике</span>
+              <span id="reflection-char-count">0 / 280</span>
+            </div>
+          </div>
+
+          <div class="task-actions">
+            <button type="button" id="btn-complete-task" class="btn-gold">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>
+              <span id="btn-complete-label">Я выполнила задание</span>
+            </button>
+            <button type="button" id="btn-return-later" class="btn-link-dark">Вернуться позже</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ЭКРАН 4: ЁЛКА 360°
+         =================================================================== -->
+    <section id="screen-tree" class="screen pass-through" aria-label="Ёлка 360">
+      <div class="header-backdrop-mist">
+        <header class="top-bar interactive">
+          <span class="brand-title">ВАША ЁЛКА</span>
+          <button type="button" id="btn-tree-points" class="points-pill">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span id="tree-points-val">0</span>
+          </button>
+        </header>
+
+        <div class="tree-header">
+          <h2 id="tree-screen-title" class="tree-title">Праздничная ёлка</h2>
+          <p id="tree-screen-sub" class="tree-sub">Собрано игрушек: 0 из 10 · Вращайте на 360°</p>
+        </div>
+      </div>
+
+      <div class="cal-3d-spacer"></div>
+
+      <div class="glass-card tree-bottom-card interactive">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <span style="color:var(--text-secondary);">Украшение ёлки</span>
+          <strong id="tree-count-badge" style="color:var(--accent-gold-strong);">0 / 10 игрушек</strong>
+        </div>
+        <div class="tree-controls-row">
+          <button type="button" id="btn-tree-autorotate" class="btn-outline" style="min-height:38px;font-size:11.5px;">Автовращение</button>
+          <button type="button" id="btn-tree-reset" class="btn-outline" style="min-height:38px;font-size:11.5px;">Сброс ракурса</button>
+        </div>
+
+        <div id="finale-gift-preview" class="finale-gift-preview">
+          <div style="text-align:center;margin-bottom:9px;">
+            <div class="font-serif" style="font-size:20px;color:var(--title-color);font-weight:700;">Твой подарок под ёлкой</div>
+            <div style="font-size:11px;color:var(--text-secondary);">4 мини-курса платформы «Мээримдүү»</div>
+          </div>
+          <ul id="finale-courses-list" style="list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px;font-size:10.5px;color:var(--text-primary);"></ul>
+          <button type="button" id="btn-go-gifts-from-finale" class="btn-gold">
+            <span>Перейти к подарку</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ЭКРАН 5: ПОДАРКИ (4 МИНИ-КУРСА)
+         =================================================================== -->
+    <section id="screen-gifts" class="screen screen-solid" aria-label="Подарки">
+      <header class="top-bar"><span class="brand-title">ПОДАРКИ</span></header>
+      <div class="scroll-area">
+        <h2 class="section-title">Подарочная коробка</h2>
+        <p class="section-sub">Четыре мини-курса платформы «Мээримдүү» связаны с четырьмя вашими шариками-жизнями.</p>
+        <div class="info-banner">
+          Доступ к сохранённым мини-курсам выдаётся командой проекта <strong>вручную</strong> через образовательную платформу.
+        </div>
+        <div id="gifts-list"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ЭКРАН 6: БАЛЛЫ
+         =================================================================== -->
+    <section id="screen-points" class="screen screen-solid" aria-label="Баллы">
+      <header class="top-bar">
+        <button type="button" id="btn-points-back" class="icon-btn" aria-label="Назад">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="brand-title">БАЛЛЫ</span>
+        <div style="width:30px;"></div>
+      </header>
+      <div class="scroll-area">
+        <div class="glass-card" style="padding:18px;text-align:center;margin-bottom:12px;">
+          <div style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:4px;">Текущий баланс</div>
+          <div id="points-screen-balance" class="font-serif" style="font-size:44px;font-weight:700;color:var(--accent-gold-strong);line-height:1;">0</div>
+          <div style="font-size:11.5px;color:var(--accent-gold);margin-top:4px;">внутренних баллов</div>
+        </div>
+        <div class="info-banner">
+          Размер начисления за задание и курс обмена на большой курс — <strong>настраиваются в админке</strong>. Баллы сохраняются независимо от потери шариков.
+        </div>
+        <h3 class="font-serif" style="font-size:21px;color:var(--title-color);margin-bottom:8px;">История операций</h3>
+        <div id="points-ledger" class="glass-card" style="padding:4px 14px;"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ЭКРАН 7: СООБЩЕСТВО И УМНЫЙ РЕЙТИНГ УЧАСТНИЦ (ТОП-5)
+         =================================================================== -->
+    <section id="screen-community" class="screen screen-solid" aria-label="Сообщество и рейтинг">
+      <header class="top-bar"><span class="brand-title">СООБЩЕСТВО И РЕЙТИНГ</span></header>
+      <div class="scroll-area">
+        <div class="glass-card" style="padding:16px;text-align:center;">
+          <h2 class="section-title" style="font-size:24px;">Вы не одна</h2>
+          <p class="section-sub" style="margin-bottom:12px;">
+            Присоединяйтесь к тёплому Telegram-сообществу «Мээримдүү» для общения и поддержки мам.
+          </p>
+          <button type="button" id="btn-open-tg-group" class="btn-gold" style="min-height:42px;font-size:13px;">
+            <span>Перейти в Telegram-группу</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </button>
+        </div>
+
+        <div class="glass-card leaderboard-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+            <div>
+              <h3 class="font-serif" style="font-size:22px;color:var(--title-color);line-height:1.1;">Рейтинг участниц · Топ-5</h3>
+              <div style="font-size:10.5px;color:var(--text-secondary);margin-top:2px;">Приоритет — без пропусков (4 из 4 шариков)</div>
+            </div>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--accent-gold-strong);" stroke-width="1.8"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          </div>
+
+          <div id="leaderboard-list"></div>
+          <div style="font-size:10px;color:var(--text-secondary);text-align:center;margin-top:10px;">
+            При равных показателях вы отображаетесь на 1-м месте среди равных
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ЭКРАН 8: ПРОФИЛЬ + ДНЕВНИК РЕФЛЕКСИИ + НАСТРОЙКА ЗВУКА
+         =================================================================== -->
+    <section id="screen-profile" class="screen screen-solid" aria-label="Профиль">
+      <header class="top-bar"><span class="brand-title">ПРОФИЛЬ</span></header>
+      <div class="scroll-area">
+        <div class="glass-card" style="padding:14px;display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+          <div id="profile-avatar-letter" style="width:44px;height:44px;border-radius:50%;background:var(--cta-gradient);color:var(--text-espresso);display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-weight:700;font-size:21px;">А</div>
+          <div>
+            <div id="profile-user-name" style="font-weight:600;font-size:14.5px;">Айгерим (Вы)</div>
+            <div id="profile-trajectory-badge" style="font-size:11.5px;color:var(--accent-gold-strong);margin-top:2px;">Траектория: Беременность</div>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="glass-card stat-box"><div id="prof-done" class="num">0 / 10</div><div class="lbl">Выполнено дней</div></div>
+          <div class="glass-card stat-box"><div id="prof-lives" class="num">4 / 4</div><div class="lbl">Осталось шариков</div></div>
+          <div class="glass-card stat-box" id="prof-points-card" style="cursor:pointer;"><div id="prof-points" class="num">0</div><div class="lbl">Баланс баллов</div></div>
+          <div class="glass-card stat-box"><div id="prof-snowballs" class="num">0 / 2</div><div class="lbl">Снежки заботы</div></div>
+        </div>
+
+        <h3 class="font-serif" style="font-size:21px;color:var(--title-color);margin-bottom:8px;">Дневник рефлексии</h3>
+        <div id="profile-diary-list" style="margin-bottom:14px;"></div>
+
+        <div class="glass-card toggle-row" style="margin-bottom:10px;">
+          <div>
+            <div style="font-size:12.5px;font-weight:600;">Музыка и звуки (30%)</div>
+            <div style="font-size:10.5px;color:var(--text-secondary);margin-top:2px;">Фоновая мелодия, куранты и звуки игрушек</div>
+          </div>
+          <div id="switch-sound" class="switch on" role="switch" aria-checked="true"></div>
+        </div>
+
+        <div class="glass-card toggle-row" style="margin-bottom:10px;">
+          <div>
+            <div style="font-size:12.5px;font-weight:600;">Бережные уведомления</div>
+            <div style="font-size:10.5px;color:var(--text-secondary);margin-top:2px;">Напоминания о новом окошке и льготных 12 часах</div>
+          </div>
+          <div id="switch-notif" class="switch on" role="switch" aria-checked="true"></div>
+        </div>
+
+        <button type="button" id="btn-change-trajectory" class="btn-outline">Сменить траекторию</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         НИЖНЯЯ НАВИГАЦИЯ (5 ВКЛАДОК)
+         =================================================================== -->
+    <nav id="bottom-nav" class="bottom-nav visible" aria-label="Основная навигация">
+      <button type="button" class="nav-item active" data-tab="calendar">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>Календарь</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="tree">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l5 7h-3l4 6h-3l4 5H5l4-5H6l4-6H7l5-7z"/><path d="M12 20v2"/></svg>
+        <span>Ёлка</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="gifts">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+        <span>Подарки</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="community">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        <span>Чат</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="profile">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span>Профиль</span>
+      </button>
+    </nav>
+
+    <!-- ===================================================================
+         МОДАЛКИ: СНЕЖОК ЗАБОТЫ И QA-ПАНЕЛЬ
+         =================================================================== -->
+    <div id="modal-backdrop" class="modal-backdrop"></div>
+
+    <div id="snowball-modal" class="modal-sheet" role="dialog" aria-label="Снежок заботы">
+      <div style="text-align:center;">
+        <div class="snowball-sphere" style="width:44px;height:44px;margin:0 auto 10px;"></div>
+        <div style="font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent-gold-strong);font-weight:700;">Промежуточное мини-задание</div>
+        <h3 class="font-serif" style="font-size:25px;color:var(--title-color);margin-top:4px;">Неожиданный снежок заботы</h3>
+        <p id="snowball-task-text" style="font-size:13px;line-height:1.5;margin:10px 0 16px;">
+          Сделайте 3 медленных тёплых глотка воды и мягко опустите плечи.
+        </p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button type="button" id="btn-snowball-accept" class="btn-gold">Принять снежок</button>
+          <button type="button" id="btn-snowball-decline" class="btn-outline">Отклонить (пусть растает)</button>
+        </div>
+      </div>
+    </div>
+
+    <aside id="qa-drawer" class="modal-sheet" aria-label="QA панель">
+      <h3 class="font-serif" style="font-size:22px;color:var(--title-color);margin-bottom:4px;">QA / Demo-панель (v4.6)</h3>
+      <p style="font-size:11px;color:var(--text-secondary);margin-bottom:12px;">
+        Проверка хода дней, Бишкекских курантов (+12ч), полёта игрушек, осколков, снежка и финала.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        <button type="button" id="qa-next-day" class="btn-gold" style="min-height:39px;font-size:12px;">+1 день (открыть следующее окошко)</button>
+        <button type="button" id="qa-grace-toggle" class="btn-outline" style="min-height:38px;font-size:12px;">Режим льготных +12ч (Куранты)</button>
+        <button type="button" id="qa-miss-day" class="btn-outline" style="min-height:38px;font-size:12px;">Пропуск дня (-1 шарик и осколки)</button>
+        <button type="button" id="qa-throw-snowball" class="btn-outline" style="min-height:38px;font-size:12px;">Бросить снежок</button>
+        <button type="button" id="qa-finale" class="btn-outline" style="min-height:38px;font-size:12px;">Финал 10/10 («Ёлочка, гори!»)</button>
+        <button type="button" id="qa-onboarding" class="btn-outline" style="min-height:38px;font-size:12px;">Онбординг (Экран приветствия)</button>
+        <button type="button" id="qa-reset" class="btn-outline" style="min-height:38px;font-size:12px;">Сброс (День 1 · Ёлка не наряжена)</button>
+      </div>
+    </aside>
+
+    <div id="webgl-fallback">
+      <div class="glass-card" style="padding:20px;">
+        <h2 class="font-serif" style="color:var(--title-color);font-size:24px;margin-bottom:8px;">3D-сцена временно недоступна</h2>
+        <p style="font-size:12px;line-height:1.5;">Не удалось запустить WebGL. Обновите страницу или откройте в актуальном Telegram.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ЕДИНЫЙ ES-МОДУЛЬ: UI + TELEGRAM SDK + АУДИО + 3D-СЦЕНА (ДОМИК, ЁЛКА, КУРАНТЫ) -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. СОСТОЯНИЕ И ДАННЫЕ (v4.6)
+    // =========================================================================
+    const STORAGE_KEY = 'meerimduu_advent_v4_6';
+    const POINTS_PER_TASK = 30;
+    const POINTS_PER_SNOWBALL = 15;
+
+    const TASKS_META = [
+      { day: 1,  title: 'Время для себя',         sub: 'Первое окошко и ритм 10–15 минут',        toyName: 'Золотая ажурная бабочка «Мээримдүү»' },
+      { day: 2,  title: 'Тёплая пауза',           sub: 'Короткий урок и бережная практика дня',   toyName: 'Золотой полумесяц со звёздочкой' },
+      { day: 3,  title: 'Опора и спокойствие',    sub: 'Мягкое внимание к своему состоянию',      toyName: 'Резной фонарик со свечой' },
+      { day: 4,  title: 'Маленький шаг',          sub: 'Забота о себе без спешки и давления',     toyName: 'Лошадка-качалка' },
+      { day: 5,  title: 'Уют внутри',             sub: 'Середина пути: сохраняем бережный ритм',  toyName: 'Морозная бело-золотая шишка' },
+      { day: 6,  title: 'Мягкое восстановление',  sub: 'Короткий урок и практика на 5 минут',     toyName: 'Ажурное золотое сердце' },
+      { day: 7,  title: 'Тепло и ресурс',         sub: 'Поддерживаем силы в праздничной суете',   toyName: 'Золотой олень' },
+      { day: 8,  title: 'Бережный вечер',         sub: 'Урок и спокойная вечерняя практика',      toyName: 'Пряничный домик' },
+      { day: 9,  title: 'Предчувствие праздника', sub: 'Предпоследнее окошко домика',             toyName: 'Изумрудный шар с орнаментом' },
+      { day: 10, title: 'Ёлочка, гори!',          sub: 'Финальное задание и завершение календаря',toyName: 'Бордовый стеклянный шар' }
+    ];
+
+    const SNOWBALL_TASKS = [
+      'Сделайте 3 медленных тёплых глотка воды и мягко опустите плечи.',
+      'Положите ладонь на сердце, сделайте спокойный выдох и поблагодарите себя за сегодняшний день.'
+    ];
+
+    const MINI_COURSES = [
+      'Курс «Адекватное питание»',
+      'Курс «Мышцы тазового дна»',
+      'Курс «Эфирные масла — помощь маме»',
+      'Курс «Психология материнства»'
+    ];
+
+    function getDefaultState() {
+      return {
+        onboarded: true,
+        trajectory: 'PREGNANCY',
+        currentDay: 1,
+        completedDays: [],
+        missedDays: [],
+        livesLeft: 4,
+        points: 0,
+        ledger: [],
+        reflections: {},
+        snowballsShown: 0,
+        snowballsAccepted: 0,
+        notifications: true,
+        theme: 'evening',
+        soundEnabled: true,
+        graceModeActive: false,
+        graceRemainingSec: 11 * 3600 + 45 * 60 // 11 ч 45 мин для демонстрации +12ч
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        return Object.assign(getDefaultState(), JSON.parse(raw));
+      } catch {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    }
+
+    let state = loadState();
+    let currentScreen = 'calendar';
+    let activeTaskDay = 1;
+    let activeSnowballIndex = 0;
+    let videoDemoTimer = null;
+    let userName = 'Айгерим';
+    let toastTimer = null;
+
+    // =========================================================================
+    // 2. АУДИО-СИСТЕМА: ФОНОВАЯ МУЗЫКА (30%) + НЕЖНЫЕ ЭФФЕКТЫ + КУРАНТЫ
+    // =========================================================================
+    const AudioEngine = {
+      ctx: null,
+      bgGain: null,
+      sfxGain: null,
+      unlocked: false,
+      usingSynthBg: false,
+      ambientTimer: null,
+      chordStep: 0,
+
+      initContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return false;
+          this.ctx = new AudioCtx();
+          this.bgGain = this.ctx.createGain();
+          this.sfxGain = this.ctx.createGain();
+          this.bgGain.gain.value = state.soundEnabled ? 0.30 : 0.0;
+          this.sfxGain.gain.value = state.soundEnabled ? 0.55 : 0.0;
+          this.bgGain.connect(this.ctx.destination);
+          this.sfxGain.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return true;
+      },
+
+      unlockAndStartBg() {
+        if (this.unlocked) return;
+        this.unlocked = true;
+        this.initContext();
+        if (state.soundEnabled) {
+          this.startBgMusic();
+        }
+      },
+
+      startBgMusic() {
+        const audioEl = document.getElementById('bg-music');
+        if (audioEl && !this.usingSynthBg) {
+          audioEl.volume = 0.30;
+          const playPromise = audioEl.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              this.usingSynthBg = true;
+              this.startSynthAmbient();
+            });
+          }
+        } else {
+          this.startSynthAmbient();
+        }
+      },
+
+      stopBgMusic() {
+        const audioEl = document.getElementById('bg-music');
+        if (audioEl) {
+          try { audioEl.pause(); } catch {}
+        }
+        if (this.ambientTimer) {
+          clearInterval(this.ambientTimer);
+          this.ambientTimer = null;
+        }
+      },
+
+      // Тёплый процедурный lo-fi Rhodes / music-box фон на 30% громкости
+      startSynthAmbient() {
+        if (!state.soundEnabled || !this.initContext()) return;
+        if (this.ambientTimer) return;
+
+        const chords = [
+          [174.61, 220.00, 261.63, 329.63], // Fmaj7
+          [146.83, 220.00, 261.63, 329.63], // Dm9
+          [196.00, 233.08, 293.66, 349.23], // Gm7
+          [130.81, 196.00, 246.94, 293.66]  // Cmaj9
+        ];
+        const celestaNotes = [523.25, 587.33, 659.25, 783.99, 880.00];
+
+        const playBar = () => {
+          if (!state.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const chord = chords[this.chordStep % chords.length];
+          this.chordStep++;
+
+          chord.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = idx === 0 ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.055, now + 0.65);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + 3.8);
+            osc.connect(g);
+            g.connect(this.bgGain);
+            osc.start(now);
+            osc.stop(now + 3.9);
+          });
+
+          const bellFreq = celestaNotes[(this.chordStep * 2) % celestaNotes.length];
+          const bOsc = this.ctx.createOscillator();
+          const bGain = this.ctx.createGain();
+          bOsc.type = 'sine';
+          bOsc.frequency.setValueAtTime(bellFreq, now + 1.2);
+          bGain.gain.setValueAtTime(0.0001, now + 1.2);
+          bGain.gain.linearRampToValueAtTime(0.04, now + 1.25);
+          bGain.gain.exponentialRampToValueAtTime(0.0005, now + 2.8);
+          bOsc.connect(bGain);
+          bGain.connect(this.bgGain);
+          bOsc.start(now + 1.2);
+          bOsc.stop(now + 2.9);
+        };
+
+        playBar();
+        this.ambientTimer = setInterval(playBar, 4000);
+      },
+
+      setEnabled(enabled) {
+        state.soundEnabled = enabled;
+        saveState();
+        if (this.bgGain && this.ctx) {
+          this.bgGain.gain.setTargetAtTime(enabled ? 0.30 : 0.0, this.ctx.currentTime, 0.06);
+        }
+        if (this.sfxGain && this.ctx) {
+          this.sfxGain.gain.setTargetAtTime(enabled ? 0.55 : 0.0, this.ctx.currentTime, 0.05);
+        }
+        if (enabled) {
+          this.unlocked = true;
+          this.initContext();
+          this.startBgMusic();
+        } else {
+          this.stopBgMusic();
+        }
+        updateSoundUI();
+      },
+
+      tone(freq, startOffset, duration, type = 'sine', peak = 0.15) {
+        if (!state.soundEnabled || !this.initContext()) return;
+        const now = this.ctx.currentTime + startOffset;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(peak, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + duration);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + duration + 0.05);
+      },
+
+      // Открытие дверцы: мягкий деревянный щелчок + воздушный отзвук
+      playDoorOpen() {
+        if (!state.soundEnabled) return;
+        this.tone(185, 0.00, 0.09, 'triangle', 0.14);
+        this.tone(523.25, 0.05, 0.30, 'sine', 0.10);
+        this.tone(783.99, 0.13, 0.40, 'sine', 0.09);
+      },
+
+      // Выполнение задания: тёплый аккорд арфы/фортепиано (Cmaj7)
+      playTaskComplete() {
+        if (!state.soundEnabled) return;
+        [523.25, 659.25, 783.99, 987.77].forEach((f, i) => this.tone(f, i * 0.075, 0.7, 'sine', 0.14));
+      },
+
+      // Полёт игрушки по дуге
+      playToyFlight() {
+        if (!state.soundEnabled || !this.initContext()) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.9);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.09, now + 0.25);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 1.0);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 1.05);
+      },
+
+      // Приземление игрушки на ветку
+      playToyLand() {
+        if (!state.soundEnabled) return;
+        this.tone(1046.5, 0.0, 0.55, 'sine', 0.15);
+        this.tone(1567.98, 0.04, 0.45, 'sine', 0.09);
+      },
+
+      // Мягкий приглушённый хруст снега при падении шарика
+      playMissShard() {
+        if (!state.soundEnabled || !this.initContext()) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.18;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 900;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.22;
+        noise.connect(filter);
+        filter.connect(g);
+        g.connect(this.sfxGain);
+        noise.start(now);
+      },
+
+      // Появление снежка
+      playSnowball() {
+        if (!state.soundEnabled) return;
+        this.tone(659.25, 0.0, 0.25, 'sine', 0.10);
+        this.tone(880.00, 0.09, 0.35, 'sine', 0.09);
+      },
+
+      // Мягкий 4-нотный перезвон Бишкекских курантов
+      playChimes() {
+        if (!state.soundEnabled) return;
+        const notes = [659.25, 587.33, 523.25, 392.00]; // E5 - D5 - C5 - G4
+        notes.forEach((f, i) => {
+          this.tone(f, i * 0.26, 0.95, 'sine', 0.13);
+          this.tone(f * 2, i * 0.26 + 0.02, 0.5, 'sine', 0.04);
+        });
+      }
+    };
+
+    function handleFirstGesture() {
+      AudioEngine.unlockAndStartBg();
+      document.removeEventListener('pointerdown', handleFirstGesture);
+      document.removeEventListener('click', handleFirstGesture);
+    }
+    document.addEventListener('pointerdown', handleFirstGesture, { passive: true });
+    document.addEventListener('click', handleFirstGesture, { passive: true });
+
+    function updateSoundUI() {
+      const btn = document.getElementById('btn-sound-toggle');
+      const svg = document.getElementById('icon-sound-svg');
+      const sw = document.getElementById('switch-sound');
+      if (btn) btn.classList.toggle('muted', !state.soundEnabled);
+      if (svg) {
+        svg.innerHTML = state.soundEnabled
+          ? `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>`
+          : `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>`;
+      }
+      if (sw) {
+        sw.classList.toggle('on', state.soundEnabled);
+        sw.setAttribute('aria-checked', String(state.soundEnabled));
+      }
+    }
+
+    // =========================================================================
+    // 3. TELEGRAM WEBAPP SDK
+    // =========================================================================
+    function initTelegramWebApp() {
+      try {
+        const tg = window.Telegram && window.Telegram.WebApp;
+        if (!tg) return;
+        tg.ready();
+        tg.expand();
+        if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0B2219');
+        if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#0B2219');
+        const tgFirstName = tg.initDataUnsafe?.user?.first_name;
+        if (tgFirstName && typeof tgFirstName === 'string' && tgFirstName.trim().length > 0) {
+          userName = tgFirstName.trim();
+        }
+      } catch (err) {
+        console.warn('Telegram WebApp init skipped:', err);
+      }
+    }
+
+    // =========================================================================
+    // 4. THREE.JS 3D-СЦЕНА (ДОМИК + ЁЛКА + 10 ИГРУШЕК + БИШКЕКСКИЕ КУРАНТЫ)
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const frameEl = document.getElementById('app-frame');
+    const fallbackEl = document.getElementById('webgl-fallback');
+
+    let renderer, scene, camera, controls;
+    const clock = new THREE.Clock();
+    let isPaused = false;
+    let lastCamAzimuth = 0;
+
+    let hemiLight, dirLight, warmFrontLight, lanternLight, lanternGlassMat, fogObj;
+    const themeLerp = {
+      value: state.theme === 'day' ? 1 : 0,
+      target: state.theme === 'day' ? 1 : 0
+    };
+
+    const DAY_FOG_COLOR = new THREE.Color(0xcce0da);
+    const EVE_FOG_COLOR = new THREE.Color(0x071610);
+    const DAY_HEMI_SKY = new THREE.Color(0xe6f4f7);
+    const EVE_HEMI_SKY = new THREE.Color(0x88b8c8);
+    const DAY_HEMI_GND = new THREE.Color(0x6d8c82);
+    const EVE_HEMI_GND = new THREE.Color(0x162b20);
+    const DAY_DIR_COL = new THREE.Color(0xfff6e5);
+    const EVE_DIR_COL = new THREE.Color(0xcce6ff);
+    const DAY_LANTERN_GLASS = new THREE.Color(0xb8c9c4);
+    const EVE_LANTERN_GLASS = new THREE.Color(0xffd782);
+
+    const CAMERA_PRESETS = {
+      overview: { pos: new THREE.Vector3(0.05, 2.25, 7.9),  target: new THREE.Vector3(0.05, 1.45, 0) },
+      tree:     { pos: new THREE.Vector3(1.55, 2.15, 4.35), target: new THREE.Vector3(1.55, 1.65, -0.25) }
+    };
+
+    const camTransition = {
+      active: false,
+      targetPos: CAMERA_PRESETS.overview.pos.clone(),
+      targetLook: CAMERA_PRESETS.overview.target.clone()
+    };
+
+    const interactiveObjects = []; // Дверцы домика + Бишкекские куранты
+    const doorMap = new Map();
+    const treeHookWorldPos = [];
+    const mountedToys = new Map();
+    const flyingToys = [];
+    const trailSparks = [];
+    const fallingBaubles = [];
+    const snowShards = [];
+    const smokePuffs = [];
+    const garlandBulbs = [];
+
+    let sharedMats = null;
+    let starSparkleTex = null;
+    let treeStarMesh, treeStarLight, garlandCoreLight;
+    let mainGiftLidPivot, mainGiftGlowLight, finaleSparkles;
+    let snowNear, snowFar, starField;
+    let finaleActive = false;
+    let finaleProgress = 0;
+
+    // Бишкекские куранты (3D-башня + динамический циферблат)
+    let chimesClockCanvas, chimesClockCtx, chimesClockTex, chimesCrownLight;
+    let lastClockSecond = -1;
+
+    function getBishkekTime() {
+      const now = new Date();
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      const bishkekDate = new Date(utcMs + 6 * 3600000); // Asia/Bishkek = UTC+6
+      return {
+        hours: bishkekDate.getHours(),
+        minutes: bishkekDate.getMinutes(),
+        seconds: bishkekDate.getSeconds()
+      };
+    }
+
+    function updateChimesClockTexture(pulse = 0) {
+      if (!chimesClockCtx || !chimesClockTex) return;
+      const ctx = chimesClockCtx;
+      const w = 256, h = 256, cx = 128, cy = 128;
+      ctx.clearRect(0, 0, w, h);
+
+      const isGrace = state.graceModeActive;
+
+      // Циферблат (слоновая кость в обычном режиме, тёплый янтарь в льготном +12ч)
+      const bgGrad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 118);
+      if (isGrace) {
+        bgGrad.addColorStop(0, '#FFF2CC');
+        bgGrad.addColorStop(0.65, '#F5C469');
+        bgGrad.addColorStop(1, '#B87620');
+      } else {
+        bgGrad.addColorStop(0, '#FFFDF7');
+        bgGrad.addColorStop(0.75, '#F3E5CE');
+        bgGrad.addColorStop(1, '#D6B88D');
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 114, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Золотой обод
+      ctx.strokeStyle = isGrace ? '#FFD97D' : '#C89643';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+
+      // В режиме льготных +12 часов — светящаяся золотая внешняя дуга обратного отсчёта
+      if (isGrace) {
+        const fraction = Math.max(0, Math.min(1, state.graceRemainingSec / (12 * 3600)));
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 240, 175, ${0.78 + pulse * 0.22})`;
+        ctx.lineWidth = 11;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 102, -Math.PI / 2, -Math.PI / 2 + fraction * Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Цифры 1–12
+      ctx.fillStyle = isGrace ? '#3B2009' : '#2B1D14';
+      ctx.font = '700 22px "Cormorant Garamond", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let num = 1; num <= 12; num++) {
+        const ang = (num / 12) * Math.PI * 2 - Math.PI / 2;
+        const r = 82;
+        ctx.fillText(String(num), cx + Math.cos(ang) * r, cy + Math.sin(ang) * r);
+      }
+
+      // Стрелки: реальное бишкекское время
+      const bt = getBishkekTime();
+      const hourAngle = (((bt.hours % 12) + bt.minutes / 60) / 12) * Math.PI * 2 - Math.PI / 2;
+      const minAngle = ((bt.minutes + bt.seconds / 60) / 60) * Math.PI * 2 - Math.PI / 2;
+
+      // Часовая стрелка
+      ctx.strokeStyle = '#2B1D14';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(hourAngle) * 48, cy + Math.sin(hourAngle) * 48);
+      ctx.stroke();
+
+      // Минутная стрелка
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(minAngle) * 70, cy + Math.sin(minAngle) * 70);
+      ctx.stroke();
+
+      // Золотой центр
+      ctx.fillStyle = '#C89643';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      chimesClockTex.needsUpdate = true;
+    }
+
+    function buildBishkekChimesTower() {
+      const tower = new THREE.Group();
+      tower.position.set(0.25, 0, -3.4);
+
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0xbfc8c4, roughness: 0.85, metalness: 0.05 });
+      const stoneDarkMat = new THREE.MeshStandardMaterial({ color: 0x8e9b96, roughness: 0.88 });
+      const slitGlowMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+      const goldMat = sharedMats.gold;
+
+      // Основной высокий светло-каменный ствол башни
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.92, 4.4, 0.92), stoneMat);
+      shaft.position.y = 2.2;
+      shaft.userData = { isChimes: true };
+      tower.add(shaft);
+      interactiveObjects.push(shaft);
+
+      // Верхняя корона с тёплым свечением
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.52, 0.68), stoneDarkMat);
+      crown.position.y = 4.66;
+      const crownGlow = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.70), slitGlowMat);
+      crownGlow.position.y = 4.62;
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.03, 0.65, 6), goldMat);
+      spire.position.y = 5.24;
+      tower.add(crown, crownGlow, spire);
+
+      // Вертикальные узкие подсвеченные окна-щели
+      const slitBottom = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 2.05), slitGlowMat);
+      slitBottom.position.set(0, 1.55, 0.468);
+      const slitTop = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.62), slitGlowMat);
+      slitTop.position.set(0, 3.92, 0.468);
+      tower.add(slitBottom, slitTop);
+
+      // Выступающий обрамлённый блок курантов
+      const clockHousing = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.06, 0.34), stoneDarkMat);
+      clockHousing.position.set(0, 3.12, 0.42);
+      clockHousing.userData = { isChimes: true };
+      const clockFrame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.12, 0.08), goldMat);
+      clockFrame.position.set(0, 3.12, 0.58);
+      tower.add(clockHousing, clockFrame);
+      interactiveObjects.push(clockHousing);
+
+      // Динамический циферблат (CanvasTexture)
+      chimesClockCanvas = document.createElement('canvas');
+      chimesClockCanvas.width = 256;
+      chimesClockCanvas.height = 256;
+      chimesClockCtx = chimesClockCanvas.getContext('2d');
+      chimesClockTex = new THREE.CanvasTexture(chimesClockCanvas);
+      chimesClockTex.colorSpace = THREE.SRGBColorSpace;
+      updateChimesClockTexture(0);
+
+      const dialMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(0.46, 32),
+        new THREE.MeshBasicMaterial({ map: chimesClockTex })
+      );
+      dialMesh.position.set(0, 3.12, 0.635);
+      dialMesh.userData = { isChimes: true };
+      tower.add(dialMesh);
+      interactiveObjects.push(dialMesh);
+
+      chimesCrownLight = new THREE.PointLight(0xffcb66, 1.6, 5.0, 1.8);
+      chimesCrownLight.position.set(0, 3.4, 1.1);
+      tower.add(chimesCrownLight);
+
+      scene.add(tower);
+    }
+
+    function initSharedMaterials() {
+      starSparkleTex = createStarSparkleTexture();
+      sharedMats = {
+        gold: new THREE.MeshStandardMaterial({ color: 0xe8c07d, roughness: 0.22, metalness: 0.85, emissive: 0x3a2404, emissiveIntensity: 0.25 }),
+        amber: new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffaa33, emissiveIntensity: 1.0, roughness: 0.25, metalness: 0.25 }),
+        ivory: new THREE.MeshStandardMaterial({ color: 0xf4ece0, roughness: 0.3, metalness: 0.08 }),
+        emerald: new THREE.MeshStandardMaterial({ color: 0x0f4d34, roughness: 0.18, metalness: 0.55 }),
+        burgundy: new THREE.MeshStandardMaterial({ color: 0x9e1f28, roughness: 0.16, metalness: 0.55 }),
+        frost: new THREE.MeshStandardMaterial({ color: 0xf4f8fa, roughness: 0.3, metalness: 0.12 }),
+        wood: new THREE.MeshStandardMaterial({ color: 0x8b532b, roughness: 0.7, metalness: 0.05 })
+      };
+    }
+
+    function createWoodTexture() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#734525'; ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 8; i++) {
+        const y = i * 32;
+        ctx.fillStyle = i % 2 === 0 ? '#7D4C2A' : '#6B3F20';
+        ctx.fillRect(0, y, 256, 30);
+        ctx.fillStyle = 'rgba(28,14,6,0.55)'; ctx.fillRect(0, y + 30, 256, 2);
+      }
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createBrickTexture() {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#C4B6A8'; ctx.fillRect(0, 0, 128, 128);
+      for (let r = 0; r < 6; r++) {
+        const off = (r % 2) * 16;
+        for (let col = -1; col <= 4; col++) {
+          ctx.fillStyle = `rgb(${148 + (r * 3) % 12}, 66, 49)`;
+          ctx.fillRect(col * 32 + off + 1.5, r * 21.3 + 1.5, 29, 18.5);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createDoorTexture(num) {
+      const c = document.createElement('canvas'); c.width = 192; c.height = 224;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 224);
+      g.addColorStop(0, '#164231'); g.addColorStop(1, '#0C281D');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 192, 224);
+      ctx.strokeStyle = '#E8C07D'; ctx.lineWidth = 8; ctx.strokeRect(8, 8, 176, 208);
+      ctx.strokeStyle = 'rgba(243,213,155,0.55)'; ctx.lineWidth = 2.5; ctx.strokeRect(20, 20, 152, 184);
+      ctx.fillStyle = '#F3D59B'; ctx.font = '700 96px "Cormorant Garamond", Georgia, serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(num), 94, 118);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createGlowSpriteTexture(inner = 'rgba(255,248,230,1)', outer = 'rgba(255,220,150,0)') {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 31);
+      g.addColorStop(0, inner); g.addColorStop(0.4, inner.replace(',1)', ',0.6)')); g.addColorStop(1, outer);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createStarSparkleTexture() {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 128, 128);
+      const rad = ctx.createRadialGradient(64, 64, 1, 64, 64, 34);
+      rad.addColorStop(0, 'rgba(255, 255, 245, 1)');
+      rad.addColorStop(0.35, 'rgba(255, 232, 170, 0.78)');
+      rad.addColorStop(1, 'rgba(255, 210, 120, 0)');
+      ctx.fillStyle = rad; ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = 'rgba(255, 250, 235, 0.96)';
+      ctx.beginPath();
+      ctx.moveTo(64, 6); ctx.quadraticCurveTo(66, 62, 122, 64);
+      ctx.quadraticCurveTo(66, 66, 64, 122); ctx.quadraticCurveTo(62, 66, 6, 64);
+      ctx.quadraticCurveTo(62, 62, 64, 6); ctx.closePath(); ctx.fill();
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createFiligreeMedallionTexture(kind) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#F3D59B';
+      ctx.fillStyle = '#E8C07D';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (kind === 'butterfly') {
+        ctx.beginPath(); ctx.moveTo(64, 24); ctx.lineTo(64, 102); ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(38, 48, 26, 20, -0.35, 0, Math.PI * 2);
+        ctx.ellipse(90, 48, 26, 20, 0.35, 0, Math.PI * 2);
+        ctx.ellipse(44, 82, 18, 22, 0.25, 0, Math.PI * 2);
+        ctx.ellipse(84, 82, 18, 22, -0.25, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#FFB84D';
+        ctx.beginPath(); ctx.arc(38, 48, 7, 0, Math.PI * 2); ctx.arc(90, 48, 7, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const g = ctx.createRadialGradient(64, 60, 4, 64, 60, 42);
+        g.addColorStop(0, 'rgba(255, 210, 110, 0.95)');
+        g.addColorStop(1, 'rgba(184, 134, 59, 0.15)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(64, 108);
+        ctx.bezierCurveTo(14, 74, 14, 24, 42, 24);
+        ctx.bezierCurveTo(56, 24, 64, 38, 64, 44);
+        ctx.bezierCurveTo(64, 38, 72, 24, 86, 24);
+        ctx.bezierCurveTo(114, 24, 114, 74, 64, 108);
+        ctx.fill();
+        ctx.lineWidth = 7;
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createFastStar3D(radius, mat) {
+      const g = new THREE.Group();
+      const s1 = new THREE.Mesh(new THREE.OctahedronGeometry(radius, 0), mat); s1.scale.set(0.32, 1.0, 0.25);
+      const s2 = new THREE.Mesh(new THREE.OctahedronGeometry(radius, 0), mat); s2.scale.set(1.0, 0.32, 0.25);
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(radius * 0.45, 0), mat); core.scale.set(1, 1, 0.45);
+      g.add(s1, s2, core);
+      return g;
+    }
+
+    function createOrnamentMesh(day) {
+      const pivot = new THREE.Group();
+      const m = sharedMats;
+
+      const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 6), m.gold); thread.position.y = -0.04;
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0045, 6, 12), m.gold); loop.position.y = -0.084;
+      pivot.add(thread, loop);
+
+      const g = new THREE.Group();
+      g.position.y = -0.185;
+
+      switch (day) {
+        case 1: {
+          const plate = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.24, 0.24),
+            new THREE.MeshBasicMaterial({ map: createFiligreeMedallionTexture('butterfly'), transparent: true, side: THREE.DoubleSide })
+          );
+          const core = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.11, 8), m.gold);
+          g.add(plate, core); break;
+        }
+        case 2: {
+          const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.022, 10, 22, Math.PI * 1.4), m.gold); crescent.rotation.z = 0.68;
+          const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.06, 6), m.gold); chain.position.set(0.03, 0.028, 0);
+          const miniStar = createFastStar3D(0.042, m.amber); miniStar.position.set(0.03, -0.01, 0);
+          g.add(crescent, chain, miniStar); break;
+        }
+        case 3: {
+          const dome = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.06, 6), m.gold); dome.position.y = 0.07;
+          const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.04, 0.032, 6), m.gold); bot.position.y = -0.072;
+          const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.046, 0.11, 6), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.48 }));
+          const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.045, 8), m.ivory); candle.position.y = -0.032;
+          const flame = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.034, 6), m.amber); flame.position.y = 0.006;
+          g.add(dome, bot, glass, candle, flame); break;
+        }
+        case 4: {
+          const bodyM = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.048), m.ivory);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.024, 0.068, 8), m.ivory); neck.position.set(-0.055, 0.04, 0); neck.rotation.z = 0.42;
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.026, 0.026), m.ivory); head.position.set(-0.082, 0.064, 0); head.rotation.z = 0.3;
+          const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.024, 0.058), m.emerald); saddle.position.y = 0.024;
+          const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.065, 6), m.ivory); leg1.position.set(-0.042, -0.045, 0);
+          const leg2 = leg1.clone(); leg2.position.x = 0.042;
+          const rocker = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.012, 8, 18, Math.PI * 0.62), m.emerald);
+          rocker.position.y = 0.045; rocker.rotation.z = Math.PI + (Math.PI - Math.PI * 0.62) / 2;
+          const rockerGold = new THREE.Mesh(new THREE.TorusGeometry(0.134, 0.005, 6, 18, Math.PI * 0.62), m.gold);
+          rockerGold.position.y = 0.045; rockerGold.rotation.z = rocker.rotation.z;
+          g.add(bodyM, neck, head, saddle, leg1, leg2, rocker, rockerGold); break;
+        }
+        case 5: {
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.04, 8), m.gold); crown.position.y = 0.072;
+          const coneTop = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), m.frost); coneTop.position.y = 0.02;
+          const coneBot = new THREE.Mesh(new THREE.ConeGeometry(0.066, 0.125, 10), m.frost); coneBot.rotation.x = Math.PI; coneBot.position.y = -0.042;
+          const rim1 = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.008, 6, 16), m.gold); rim1.rotation.x = Math.PI / 2; rim1.position.y = 0.025;
+          const rim2 = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.007, 6, 16), m.gold); rim2.rotation.x = Math.PI / 2; rim2.position.y = -0.025;
+          g.add(crown, coneTop, coneBot, rim1, rim2); break;
+        }
+        case 6: {
+          const plate = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.22, 0.22),
+            new THREE.MeshBasicMaterial({ map: createFiligreeMedallionTexture('heart'), transparent: true, side: THREE.DoubleSide })
+          );
+          const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), m.amber);
+          g.add(plate, gem); break;
+        }
+        case 7: {
+          const bodyM = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.048, 0.038), m.gold);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.065, 6), m.gold); neck.position.set(0.045, 0.04, 0); neck.rotation.z = -0.35;
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.024, 0.024), m.gold); head.position.set(0.068, 0.066, 0);
+          const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.006, 0.065, 6), m.gold); leg1.position.set(-0.035, -0.042, 0);
+          const leg2 = leg1.clone(); leg2.position.x = 0.035;
+          const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.048, 6), m.gold); ant.position.set(0.065, 0.095, 0);
+          g.add(bodyM, neck, head, leg1, leg2, ant); break;
+        }
+        case 8: {
+          const boxM = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.092, 0.085), m.wood);
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.072, 4), m.frost); roof.rotation.y = Math.PI / 4; roof.position.y = 0.08;
+          const win = new THREE.Mesh(new THREE.PlaneGeometry(0.038, 0.04), m.amber); win.position.set(0, 0, 0.045);
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.012, 0.092), m.gold); trim.position.y = 0.042;
+          g.add(boxM, roof, win, trim); break;
+        }
+        case 9: {
+          const ball = new THREE.Mesh(new THREE.SphereGeometry(0.092, 16, 14), m.emerald);
+          const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.093, 0.009, 6, 20), m.gold);
+          const r2 = r1.clone(); r2.rotation.y = Math.PI / 2;
+          g.add(ball, r1, r2); break;
+        }
+        default: {
+          const ball = new THREE.Mesh(new THREE.SphereGeometry(0.094, 16, 14), m.burgundy);
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.011, 6, 20), m.gold); band.rotation.x = Math.PI / 2;
+          const starF = createFastStar3D(0.035, m.amber); starF.position.set(0, 0, 0.094);
+          g.add(ball, band, starF); break;
+        }
+      }
+
+      const sparkles = [];
+      for (let i = 0; i < 2; i++) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: starSparkleTex,
+          color: i === 0 ? 0xfff3cf : 0xffd27a,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        }));
+        sp.position.set(i === 0 ? 0.072 : -0.065, i === 0 ? 0.045 : -0.035, 0.08);
+        sp.userData = { phase: Math.random() * Math.PI * 2, speed: 1.8 + Math.random() * 1.4, baseScale: 0.13 };
+        g.add(sp);
+        sparkles.push(sp);
+      }
+
+      pivot.add(g);
+      pivot.userData = {
+        phase: Math.random() * Math.PI * 2,
+        speed: 1.65 + (day % 3) * 0.25,
+        amp: 0.075,
+        sparkles
+      };
+      return pivot;
+    }
+
+    function applyUITheme() {
+      const isDay = state.theme === 'day';
+      frameEl.classList.toggle('day-mode', isDay);
+      themeLerp.target = isDay ? 1 : 0;
+
+      document.getElementById('label-theme-toggle').textContent = isDay ? 'День' : 'Вечер';
+      const iconSvg = document.getElementById('icon-theme-svg');
+      if (isDay) {
+        iconSvg.innerHTML = `<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>`;
+      } else {
+        iconSvg.innerHTML = `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>`;
+      }
+    }
+
+    function update3DThemeInterpolation(dt) {
+      themeLerp.value += (themeLerp.target - themeLerp.value) * Math.min(1, dt * 4.5);
+      const k = themeLerp.value;
+
+      if (fogObj) {
+        fogObj.color.copy(EVE_FOG_COLOR).lerp(DAY_FOG_COLOR, k);
+        fogObj.density = THREE.MathUtils.lerp(0.036, 0.018, k);
+      }
+      if (hemiLight) {
+        hemiLight.color.copy(EVE_HEMI_SKY).lerp(DAY_HEMI_SKY, k);
+        hemiLight.groundColor.copy(EVE_HEMI_GND).lerp(DAY_HEMI_GND, k);
+        hemiLight.intensity = THREE.MathUtils.lerp(0.68, 1.38, k);
+      }
+      if (dirLight) {
+        dirLight.color.copy(EVE_DIR_COL).lerp(DAY_DIR_COL, k);
+        dirLight.intensity = THREE.MathUtils.lerp(1.15, 1.85, k);
+      }
+      if (warmFrontLight) warmFrontLight.intensity = THREE.MathUtils.lerp(0.58, 0.85, k);
+      if (lanternLight) lanternLight.intensity = THREE.MathUtils.lerp(2.4, 0.25, k);
+      if (lanternGlassMat) lanternGlassMat.color.copy(EVE_LANTERN_GLASS).lerp(DAY_LANTERN_GLASS, k);
+      if (chimesCrownLight) chimesCrownLight.intensity = THREE.MathUtils.lerp(state.graceModeActive ? 2.5 : 1.5, 0.4, k);
+      if (starField) {
+        starField.material.opacity = THREE.MathUtils.lerp(0.84, 0.0, k);
+        starField.visible = k < 0.96;
+      }
+    }
+
+    function init3D() {
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: true });
+      } catch {
+        fallbackEl.style.display = 'flex';
+        return false;
+      }
+
+      initSharedMaterials();
+
+      const w = container.clientWidth || 390;
+      const h = container.clientHeight || 844;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.appendChild(renderer.domElement);
+
+      renderer.domElement.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault(); isPaused = true; fallbackEl.style.display = 'flex';
+      });
+      renderer.domElement.addEventListener('webglcontextrestored', () => {
+        fallbackEl.style.display = 'none'; isPaused = false;
+      });
+
+      scene = new THREE.Scene();
+      fogObj = new THREE.FogExp2(EVE_FOG_COLOR.getHex(), 0.036);
+      scene.fog = fogObj;
+
+      // Повышенная точность Z-буфера (near = 0.25)
+      camera = new THREE.PerspectiveCamera(42, w / h, 0.25, 70);
+      camera.position.copy(CAMERA_PRESETS.overview.pos);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.copy(CAMERA_PRESETS.overview.target);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.065;
+      controls.rotateSpeed = 0.65;
+      controls.enablePan = false;
+      controls.minDistance = 2.8;
+      controls.maxDistance = 11.0;
+      controls.minPolarAngle = 0.38;
+      controls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+      hemiLight = new THREE.HemisphereLight(EVE_HEMI_SKY.getHex(), EVE_HEMI_GND.getHex(), 0.68);
+      scene.add(hemiLight);
+
+      dirLight = new THREE.DirectionalLight(EVE_DIR_COL.getHex(), 1.15);
+      dirLight.position.set(4.5, 9.0, 5.5);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(1024, 1024);
+      scene.add(dirLight);
+
+      warmFrontLight = new THREE.DirectionalLight(0xffe8c4, 0.58);
+      warmFrontLight.position.set(-2.5, 3.8, 5.5);
+      scene.add(warmFrontLight);
+
+      buildEnvironment();
+      buildBishkekChimesTower();
+      buildHouse();
+      buildUnadornedTree();
+      applyUITheme();
+      update3DThemeInterpolation(1);
+      setup3DInteraction();
+      sync3DWithState(null);
+
+      state.missedDays.forEach((d, idx) => {
+        spawnSoftShards(new THREE.Vector3(-1.85 + idx * 0.25, 0.03, 1.08 + (idx % 2) * 0.14), true);
+      });
+
+      window.addEventListener('resize', () => {
+        const nw = container.clientWidth || window.innerWidth;
+        const nh = container.clientHeight || window.innerHeight;
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh);
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        isPaused = document.hidden;
+        if (!isPaused) clock.getDelta();
+      });
+
+      animate3D();
+      return true;
+    }
+
+    function buildEnvironment() {
+      const ground = new THREE.Mesh(
+        new THREE.CylinderGeometry(7.8, 8.4, 0.7, 48),
+        new THREE.MeshStandardMaterial({ color: 0xf4f8fa, roughness: 0.84 })
+      );
+      ground.position.y = -0.35;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const pineMat = new THREE.MeshStandardMaterial({ color: 0x133c29, roughness: 0.92 });
+      const capMat = new THREE.MeshStandardMaterial({ color: 0xeaf2f5, roughness: 0.86 });
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + 0.2;
+        if (Math.sin(a) > 0.42) continue;
+        const r = 5.8 + (i % 3) * 0.95;
+        const p = new THREE.Group();
+        for (let t = 0; t < 3; t++) {
+          const c = new THREE.Mesh(new THREE.ConeGeometry(0.9 - t * 0.22, 1.4, 7), pineMat); c.position.y = 0.75 + t * 0.85; p.add(c);
+          const s = new THREE.Mesh(new THREE.ConeGeometry(0.68 - t * 0.16, 0.4, 7), capMat); s.position.y = 1.25 + t * 0.85; p.add(s);
+        }
+        p.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+        p.scale.setScalar(0.85 + (i % 3) * 0.22);
+        scene.add(p);
+      }
+
+      const sPos = new Float32Array(200 * 3);
+      for (let i = 0; i < 200; i++) {
+        const r = 11 + Math.random() * 12;
+        const th = Math.random() * Math.PI * 2;
+        const ph = Math.random() * Math.PI * 0.45;
+        sPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+        sPos[i * 3 + 1] = 2 + r * Math.cos(ph);
+        sPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+      }
+      const sGeo = new THREE.BufferGeometry();
+      sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+      starField = new THREE.Points(sGeo, new THREE.PointsMaterial({
+        size: 0.22, map: createGlowSpriteTexture('rgba(255,235,180,1)', 'rgba(255,210,120,0)'),
+        transparent: true, opacity: 0.84, depthWrite: false, blending: THREE.AdditiveBlending
+      }));
+      scene.add(starField);
+
+      const snowTex = createGlowSpriteTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
+      snowFar = createSnowLayer(160, 12, 0.09, 0.62, snowTex);
+      snowNear = createSnowLayer(85, 8, 0.16, 0.86, snowTex);
+      scene.add(snowFar, snowNear);
+    }
+
+    function createSnowLayer(count, spread, size, opacity, map) {
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = (Math.random() - 0.5) * spread;
+        pos[i * 3 + 1] = Math.random() * 7.2;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * spread;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      return new THREE.Points(geo, new THREE.PointsMaterial({ size, map, transparent: true, opacity, depthWrite: false }));
+    }
+
+    function buildHouse() {
+      const houseGroup = new THREE.Group();
+      houseGroup.position.set(-1.18, 0, 0.22);
+
+      const woodMat = new THREE.MeshStandardMaterial({
+        map: createWoodTexture(), roughness: 0.76,
+        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+      });
+      const darkWoodMat = new THREE.MeshStandardMaterial({
+        color: 0x452613, roughness: 0.82,
+        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+      });
+      const goldMat = sharedMats.gold;
+      const snowMat = new THREE.MeshStandardMaterial({
+        color: 0xf8fbfc, roughness: 0.82,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+      });
+
+      const bodyW = 2.08, bodyH = 2.15, bodyD = 1.56;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(bodyW + 0.16, 0.14, bodyD + 0.16), darkWoodMat);
+      base.position.y = 0.07; houseGroup.add(base);
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(bodyW, bodyH, bodyD), woodMat);
+      body.position.y = 0.14 + bodyH / 2; body.castShadow = true; body.receiveShadow = true; houseGroup.add(body);
+
+      // Треугольный фронтон крыши утоплен на 0.04, чтобы полностью исключить Z-fighting возле 1-го окошка
+      const gable = new THREE.Mesh(new THREE.CylinderGeometry(bodyW / 1.72, bodyW / 1.72, bodyD - 0.04, 3), woodMat);
+      gable.rotation.x = Math.PI / 2;
+      gable.rotation.y = Math.PI / 6;
+      gable.scale.set(1.0, 1.0, 0.72);
+      gable.position.set(0, 0.14 + bodyH + 0.37, 0);
+      houseGroup.add(gable);
+
+      // Боковые окошки для 360°
+      [-1, 1].forEach((s) => {
+        const sw = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.48, 0.4), goldMat); sw.position.set(s * (bodyW / 2 + 0.01), 1.45, 0);
+        const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.4), new THREE.MeshBasicMaterial({ color: 0xffd078 }));
+        sg.position.set(s * (bodyW / 2 + 0.04), 1.45, 0); sg.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2;
+        houseGroup.add(sw, sg);
+      });
+
+      const roofLen = 1.56, roofAng = Math.atan2(0.98, bodyW / 2);
+      [-1, 1].forEach((dir) => {
+        const rp = new THREE.Mesh(new THREE.BoxGeometry(roofLen, 0.09, bodyD + 0.32), darkWoodMat);
+        rp.position.set(dir * 0.58, 2.76, 0); rp.rotation.z = -dir * roofAng;
+        const sr = new THREE.Mesh(new THREE.BoxGeometry(roofLen + 0.06, 0.13, bodyD + 0.36), snowMat);
+        sr.position.set(dir * 0.61, 2.84, 0); sr.rotation.z = -dir * roofAng;
+        const tr = new THREE.Mesh(new THREE.BoxGeometry(roofLen - 0.06, 0.05, 0.05), goldMat);
+        tr.position.set(dir * 0.55, 2.72, bodyD / 2 + 0.14); tr.rotation.z = -dir * roofAng;
+        houseGroup.add(rp, sr, tr);
+      });
+
+      const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, bodyD + 0.38, 10), snowMat);
+      ridge.rotation.x = Math.PI / 2; ridge.position.set(0, 3.34, 0); houseGroup.add(ridge);
+
+      const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.78, 0.32), new THREE.MeshStandardMaterial({ map: createBrickTexture(), roughness: 0.88 }));
+      chimney.position.set(0.62, 3.16, -0.16);
+      const chSnow = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.38), snowMat); chSnow.position.set(0.62, 3.56, -0.16);
+      houseGroup.add(chimney, chSnow);
+
+      const smokeTex = createGlowSpriteTexture('rgba(255,255,255,0.72)', 'rgba(235,245,245,0)');
+      for (let i = 0; i < 8; i++) {
+        const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: 0.36, depthWrite: false }));
+        puff.userData = { phase: i / 8, origin: new THREE.Vector3(-1.18 + 0.62, 3.65, 0.22 - 0.16) };
+        scene.add(puff); smokePuffs.push(puff);
+      }
+
+      const lantern = new THREE.Group(); lantern.position.set(-1.32, 0, 0.68);
+      const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.1, 8), darkWoodMat); lBase.position.y = 0.05;
+      lanternGlassMat = new THREE.MeshBasicMaterial({ color: EVE_LANTERN_GLASS.getHex() });
+      const lGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.22, 6), lanternGlassMat); lGlass.position.y = 0.21;
+      const lCap = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.1, 6), goldMat); lCap.position.y = 0.36;
+      lanternLight = new THREE.PointLight(0xffb85c, 2.4, 4.2, 1.7); lanternLight.position.set(0, 0.28, 0.1);
+      lantern.add(lBase, lGlass, lCap, lanternLight); houseGroup.add(lantern);
+
+      // Строгое разнесение слоёв окошек по оси Z (без Z-fighting)
+      const frontZ = bodyD / 2;
+      const coords = [
+        { day: 1, x: 0, y: 2.60 },
+        { day: 2, x: -0.62, y: 1.88 }, { day: 3, x: 0, y: 1.88 }, { day: 4, x: 0.62, y: 1.88 },
+        { day: 5, x: -0.62, y: 1.24 }, { day: 6, x: 0, y: 1.24 }, { day: 7, x: 0.62, y: 1.24 },
+        { day: 8, x: -0.62, y: 0.60 }, { day: 9, x: 0, y: 0.60 }, { day: 10, x: 0.62, y: 0.60 }
+      ];
+
+      coords.forEach(({ day, x, y }) => {
+        const w = 0.48, h = 0.50;
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, h + 0.06, 0.04), goldMat);
+        frame.position.set(x, y, frontZ); houseGroup.add(frame);
+
+        const innerMat = new THREE.MeshBasicMaterial({ color: 0x162b22 });
+        const innerPane = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.04, h - 0.04), innerMat);
+        innerPane.position.set(x, y, frontZ + 0.032); houseGroup.add(innerPane);
+
+        const winLight = new THREE.PointLight(0xffbe55, 0, 2.2, 2);
+        winLight.position.set(x, y, frontZ + 0.24); houseGroup.add(winLight);
+
+        const pivot = new THREE.Group(); pivot.position.set(x - w / 2, y, frontZ + 0.055);
+        const doorMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(w, h, 0.026),
+          new THREE.MeshStandardMaterial({ map: createDoorTexture(day), roughness: 0.55, metalness: 0.18 })
+        );
+        doorMesh.position.set(w / 2, 0, 0); doorMesh.userData = { day }; pivot.add(doorMesh);
+
+        const lockMesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.024), goldMat);
+        lockMesh.position.set(w - 0.075, -0.02, 0.028); pivot.add(lockMesh);
+
+        houseGroup.add(pivot);
+        interactiveObjects.push(doorMesh);
+
+        doorMap.set(day, {
+          day, pivot, lockMesh, light: winLight, innerMat,
+          targetAngle: 0, targetLight: 0,
+          localPos: new THREE.Vector3(x, y, frontZ + 0.13), houseGroup
+        });
+      });
+
+      scene.add(houseGroup);
+    }
+
+    function buildUnadornedTree() {
+      const treeGroup = new THREE.Group();
+      treeGroup.position.set(1.55, 0, -0.25);
+
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.13, 0.20, 0.8, 10),
+        new THREE.MeshStandardMaterial({ color: 0x3b2214, roughness: 0.9 })
+      );
+      trunk.position.y = 0.4; treeGroup.add(trunk);
+
+      const needleMat = new THREE.MeshStandardMaterial({ color: 0x154a30, roughness: 0.85 });
+      const needleLightMat = new THREE.MeshStandardMaterial({ color: 0x1e613f, roughness: 0.82 });
+      const snowTipMat = new THREE.MeshStandardMaterial({ color: 0xf4f9fa, roughness: 0.84 });
+
+      for (let t = 0; t < 7; t++) {
+        const p = t / 6, y = 0.68 + t * 0.40, r = 1.22 * (1 - p * 0.74);
+        const count = Math.max(6, Math.round(12 - t));
+        const core = new THREE.Mesh(new THREE.ConeGeometry(r * 0.8, 0.68, 10), needleMat);
+        core.position.y = y + 0.2; treeGroup.add(core);
+
+        for (let b = 0; b < count; b++) {
+          const ang = (b / count) * Math.PI * 2 + t * 0.45;
+          const br = new THREE.Group(), bLen = r * (0.72 + (b % 2) * 0.14);
+          const fr = new THREE.Mesh(new THREE.ConeGeometry(0.22 * (1 - p * 0.45), bLen, 6), b % 2 === 0 ? needleMat : needleLightMat);
+          fr.rotation.z = -Math.PI / 2.25; fr.position.x = bLen * 0.48; br.add(fr);
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.05 * (1 - p * 0.3), 6, 6), snowTipMat);
+          tip.position.set(bLen * 0.82, 0.045, 0); tip.scale.set(1.4, 0.55, 1.1); br.add(tip);
+          br.position.y = y; br.rotation.y = ang; treeGroup.add(br);
+        }
+      }
+
+      const hookAngles = [0.22, -0.32, 0.62, -0.68, 0.08, -0.18, 1.35, -1.45, 2.35, -2.55];
+      for (let i = 0; i < 10; i++) {
+        const u = 0.16 + (i / 10) * 0.68;
+        const y = 0.96 + u * 2.15;
+        const r = 1.16 * (1 - u * 0.74);
+        const a = hookAngles[i];
+        treeHookWorldPos.push(new THREE.Vector3(
+          treeGroup.position.x + Math.sin(a) * r,
+          y,
+          treeGroup.position.z + Math.cos(a) * r
+        ));
+      }
+
+      treeStarMesh = createFastStar3D(0.25, sharedMats.amber);
+      treeStarMesh.position.set(0, 3.48, 0); treeGroup.add(treeStarMesh);
+
+      treeStarLight = new THREE.PointLight(0xffd27a, 0.7, 5.5, 1.6);
+      treeStarLight.position.set(0, 3.52, 0.1); treeGroup.add(treeStarLight);
+
+      const bulbGeo = new THREE.SphereGeometry(0.032, 8, 8);
+      for (let i = 0; i < 60; i++) {
+        const u = i / 60, y = 0.72 + u * 2.52, r = (1.22 * (1 - u * 0.80)) + 0.05, a = u * Math.PI * 10;
+        const bulb = new THREE.Mesh(bulbGeo, new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfff0c2 : 0xffbe55 }));
+        bulb.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+        bulb.visible = false; bulb.userData = { phase: Math.random() * Math.PI * 2 };
+        treeGroup.add(bulb); garlandBulbs.push(bulb);
+      }
+
+      garlandCoreLight = new THREE.PointLight(0xffbe5c, 0, 5.5, 1.7);
+      garlandCoreLight.position.set(0, 1.75, 0.6); treeGroup.add(garlandCoreLight);
+
+      const emWrap = new THREE.MeshStandardMaterial({ color: 0x0f3b2a, roughness: 0.45, metalness: 0.18 });
+      const goldRib = sharedMats.gold;
+      const mainGift = new THREE.Group(); mainGift.position.set(-0.22, 0, 0.75); mainGift.rotation.y = 0.2;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.52), emWrap); box.position.y = 0.21;
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.42, 0.08), goldRib); r1.position.y = 0.21;
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.54), goldRib); r2.position.y = 0.21;
+      mainGift.add(box, r1, r2);
+
+      mainGiftLidPivot = new THREE.Group(); mainGiftLidPivot.position.set(0, 0.42, -0.26);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.10, 0.56), emWrap); lid.position.set(0, 0.05, 0.26);
+      const bow1 = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.022, 8, 16), goldRib); bow1.position.set(-0.06, 0.13, 0.26); bow1.rotation.set(0.3, 0.4, 0.4);
+      const bow2 = bow1.clone(); bow2.position.x = 0.06; bow2.rotation.set(0.3, -0.4, -0.4);
+      mainGiftLidPivot.add(lid, bow1, bow2); mainGift.add(mainGiftLidPivot);
+
+      mainGiftGlowLight = new THREE.PointLight(0xffd27a, 0, 3.0, 1.8); mainGiftGlowLight.position.set(0, 0.38, 0);
+      mainGift.add(mainGiftGlowLight); treeGroup.add(mainGift);
+
+      scene.add(treeGroup);
+    }
+
+    function setup3DInteraction() {
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let downPos = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        camTransition.active = false;
+        downPos = { x: e.clientX, y: e.clientY };
+      });
+
+      renderer.domElement.addEventListener('pointerup', (e) => {
+        if (currentScreen !== 'calendar') return;
+        if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 7) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(interactiveObjects, false);
+        if (hits.length > 0) {
+          const ud = hits[0].object.userData;
+          if (ud.isChimes) {
+            handleChimesClick();
+          } else if (ud.day) {
+            handleDoorClick(ud.day);
+          }
+        }
+      });
+    }
+
+    function handleChimesClick() {
+      AudioEngine.playChimes();
+      if (state.graceModeActive) {
+        const hrs = Math.floor(state.graceRemainingSec / 3600);
+        const mins = Math.floor((state.graceRemainingSec % 3600) / 60);
+        const hh = String(hrs).padStart(2, '0');
+        const mm = String(mins).padStart(2, '0');
+        showToast(`Льготное время (+12ч): осталось ${hh} ч ${mm} мин`);
+      } else {
+        const bt = getBishkekTime();
+        const hh = String(bt.hours).padStart(2, '0');
+        const mm = String(bt.minutes).padStart(2, '0');
+        showToast(`Бишкек (UTC+6): ${hh}:${mm} · Основное время дня`);
+      }
+    }
+
+    function handleDoorClick(day) {
+      if (day > state.currentDay) {
+        showToast(`Откроется в День ${day} — задания открываются по одному в день`);
+        return;
+      }
+      openTaskScreen(day);
+    }
+
+    function switchCameraPreset(key) {
+      const p = CAMERA_PRESETS[key];
+      if (!p) return;
+      camTransition.targetPos.copy(p.pos);
+      camTransition.targetLook.copy(p.target);
+      camTransition.active = true;
+    }
+
+    function sync3DWithState(animateNewDay = null) {
+      if (!scene) return;
+      doorMap.forEach((info, day) => {
+        const isDone = state.completedDays.includes(day);
+        const isMissed = state.missedDays.includes(day);
+        if (isDone) {
+          info.targetAngle = -1.83;
+          info.targetLight = 2.0;
+          info.innerMat.color.setHex(0xffcb66);
+          info.lockMesh.visible = false;
+        } else if (isMissed) {
+          info.targetAngle = -0.55;
+          info.targetLight = 0.45;
+          info.innerMat.color.setHex(0x6b828a);
+          info.lockMesh.visible = false;
+        } else if (day <= state.currentDay) {
+          info.targetAngle = -0.18;
+          info.targetLight = 0.65;
+          info.innerMat.color.setHex(0xffcb66);
+          info.lockMesh.visible = false;
+        } else {
+          info.targetAngle = 0;
+          info.targetLight = 0;
+          info.innerMat.color.setHex(0x162b22);
+          info.lockMesh.visible = true;
+        }
+      });
+
+      mountedToys.forEach((pivot, day) => {
+        if (!state.completedDays.includes(day)) { scene.remove(pivot); mountedToys.delete(day); }
+      });
+
+      state.completedDays.forEach((day) => {
+        if (mountedToys.has(day)) return;
+        const toyPivot = createOrnamentMesh(day);
+        const endPos = treeHookWorldPos[(day - 1) % treeHookWorldPos.length];
+        if (animateNewDay === day) {
+          const info = doorMap.get(day);
+          info.houseGroup.updateMatrixWorld(true);
+          const startPos = info.localPos.clone().applyMatrix4(info.houseGroup.matrixWorld);
+          const midPos = startPos.clone().lerp(endPos, 0.5);
+          midPos.y += 1.65;
+          midPos.z += 1.25;
+          toyPivot.position.copy(startPos);
+          toyPivot.scale.setScalar(1.65);
+          scene.add(toyPivot);
+          mountedToys.set(day, toyPivot);
+          flyingToys.push({
+            pivot: toyPivot,
+            curve: new THREE.QuadraticBezierCurve3(startPos, midPos, endPos),
+            t: 0,
+            duration: 1.6,
+            sparkTimer: 0
+          });
+        } else {
+          toyPivot.position.copy(endPos);
+          scene.add(toyPivot);
+          mountedToys.set(day, toyPivot);
+        }
+      });
+
+      setFinaleMode(state.completedDays.length >= 10);
+    }
+
+    function spawnTrailSpark(pos) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: starSparkleTex,
+        color: 0xffe49e,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      }));
+      sp.position.set(
+        pos.x + (Math.random() - 0.5) * 0.14,
+        pos.y + (Math.random() - 0.5) * 0.14,
+        pos.z + (Math.random() - 0.5) * 0.14
+      );
+      const sc = 0.16 + Math.random() * 0.1;
+      sp.scale.set(sc, sc, 1);
+      scene.add(sp);
+      trailSparks.push({ sprite: sp, life: 0.55, maxLife: 0.55 });
+    }
+
+    function setFinaleMode(active) {
+      finaleActive = active;
+      garlandBulbs.forEach((b) => { b.visible = active; });
+      if (active) {
+        if (!finaleSparkles) {
+          const pos = new Float32Array(120 * 3);
+          for (let i = 0; i < 120; i++) {
+            const u = i / 120, a = u * Math.PI * 10, r = 1.35 * (1 - u * 0.65) + 0.2;
+            pos[i * 3] = 1.55 + Math.cos(a) * r; pos[i * 3 + 1] = 0.4 + u * 3.2; pos[i * 3 + 2] = -0.25 + Math.sin(a) * r;
+          }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+          finaleSparkles = new THREE.Points(g, new THREE.PointsMaterial({
+            size: 0.16, map: starSparkleTex,
+            transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending
+          }));
+          scene.add(finaleSparkles);
+        }
+        finaleSparkles.visible = true;
+      } else {
+        finaleProgress = 0;
+        if (finaleSparkles) finaleSparkles.visible = false;
+        if (mainGiftLidPivot) mainGiftLidPivot.rotation.x = 0;
+        if (mainGiftGlowLight) mainGiftGlowLight.intensity = 0;
+        if (treeStarLight) treeStarLight.intensity = 0.7;
+        if (garlandCoreLight) garlandCoreLight.intensity = 0;
+      }
+    }
+
+    function spawnMissedBaubleAnimation(day) {
+      const info = doorMap.get(day);
+      if (!info) return;
+      info.houseGroup.updateMatrixWorld(true);
+      const startPos = info.localPos.clone().applyMatrix4(info.houseGroup.matrixWorld);
+      const bauble = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 14), sharedMats.burgundy);
+      bauble.position.copy(startPos); scene.add(bauble);
+      fallingBaubles.push({ mesh: bauble, vel: new THREE.Vector3(-0.32 + (Math.random() - 0.5) * 0.25, 0.45, 0.55) });
+    }
+
+    function spawnSoftShards(pos, alreadySettled = false) {
+      const geo = new THREE.TetrahedronGeometry(0.044, 0);
+      for (let i = 0; i < 8; i++) {
+        const s = new THREE.Mesh(geo, i % 3 === 0 ? sharedMats.gold : sharedMats.burgundy);
+        s.scale.set(1.2, 0.55, 0.9);
+        if (alreadySettled) {
+          s.position.set(pos.x + (Math.random() - 0.5) * 0.36, 0.025, pos.z + (Math.random() - 0.5) * 0.28);
+          s.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+          scene.add(s);
+          snowShards.push({ mesh: s, vel: new THREE.Vector3(), settled: true });
+        } else {
+          s.position.copy(pos);
+          scene.add(s);
+          snowShards.push({
+            mesh: s,
+            vel: new THREE.Vector3((Math.random() - 0.5) * 1.15, 0.42 + Math.random() * 0.48, (Math.random() - 0.5) * 1.05),
+            settled: false
+          });
+        }
+      }
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      if (isPaused) return;
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      update3DThemeInterpolation(dt);
+
+      // Обновление циферблата Бишкекских курантов раз в секунду (или плавная пульсация в +12ч)
+      const secNow = Math.floor(t);
+      if (secNow !== lastClockSecond) {
+        lastClockSecond = secNow;
+        if (state.graceModeActive && state.graceRemainingSec > 0) {
+          state.graceRemainingSec = Math.max(0, state.graceRemainingSec - 1);
+        }
+        updateChimesClockTexture(0.5 + 0.5 * Math.sin(t * 2.5));
+      } else if (state.graceModeActive) {
+        updateChimesClockTexture(0.5 + 0.5 * Math.sin(t * 2.5));
+      }
+
+      if (camTransition.active) {
+        camera.position.lerp(camTransition.targetPos, 0.07);
+        controls.target.lerp(camTransition.targetLook, 0.07);
+        if (camera.position.distanceTo(camTransition.targetPos) < 0.03) camTransition.active = false;
+      }
+      controls.update();
+
+      const curAzimuth = controls.getAzimuthalAngle();
+      const rotDelta = Math.abs(curAzimuth - lastCamAzimuth);
+      lastCamAzimuth = curAzimuth;
+
+      doorMap.forEach((info) => {
+        info.pivot.rotation.y += (info.targetAngle - info.pivot.rotation.y) * Math.min(1, dt * 5.5);
+        const lightMult = THREE.MathUtils.lerp(1.0, 0.35, themeLerp.value);
+        info.light.intensity += (info.targetLight * lightMult - info.light.intensity) * Math.min(1, dt * 4.5);
+      });
+
+      for (let i = flyingToys.length - 1; i >= 0; i--) {
+        const item = flyingToys[i];
+        item.t += dt / item.duration;
+        const p = Math.min(item.t, 1);
+        const ease = 1 - Math.pow(1 - p, 3);
+        const curPos = item.curve.getPoint(ease);
+        item.pivot.position.copy(curPos);
+        item.pivot.rotation.y += dt * 4.2;
+
+        const sc = THREE.MathUtils.lerp(1.65, 1.0, Math.max(0, (p - 0.55) / 0.45));
+        item.pivot.scale.setScalar(sc);
+
+        item.sparkTimer += dt;
+        if (item.sparkTimer > 0.045) {
+          item.sparkTimer = 0;
+          spawnTrailSpark(curPos);
+        }
+
+        if (p >= 1) {
+          item.pivot.scale.setScalar(1.0);
+          item.pivot.userData.amp = 0.24;
+          flyingToys.splice(i, 1);
+          AudioEngine.playToyLand();
+        }
+      }
+
+      for (let i = trailSparks.length - 1; i >= 0; i--) {
+        const ts = trailSparks[i];
+        ts.life -= dt;
+        if (ts.life <= 0) {
+          scene.remove(ts.sprite);
+          ts.sprite.material.dispose();
+          trailSparks.splice(i, 1);
+        } else {
+          const ratio = ts.life / ts.maxLife;
+          ts.sprite.material.opacity = ratio;
+          ts.sprite.position.y += dt * 0.22;
+        }
+      }
+
+      mountedToys.forEach((pivot) => {
+        const u = pivot.userData;
+        if (rotDelta > 0.008) u.amp = Math.min(0.18, u.amp + rotDelta * 0.25);
+
+        pivot.rotation.z = Math.sin(t * u.speed + u.phase) * u.amp;
+        pivot.rotation.x = Math.cos(t * (u.speed * 0.78) + u.phase) * (u.amp * 0.55);
+        if (u.amp > 0.075) u.amp = Math.max(0.075, u.amp - dt * 0.045);
+
+        if (u.sparkles) {
+          u.sparkles.forEach((sp) => {
+            const wave = Math.sin(t * sp.userData.speed + sp.userData.phase);
+            const glint = Math.pow(Math.max(0, wave), 4);
+            sp.material.opacity = glint * 0.95;
+            const sc = sp.userData.baseScale * (0.45 + glint * 0.95);
+            sp.scale.set(sc, sc, 1);
+          });
+        }
+      });
+
+      for (let i = fallingBaubles.length - 1; i >= 0; i--) {
+        const fb = fallingBaubles[i];
+        fb.vel.y -= 3.8 * dt; fb.mesh.position.addScaledVector(fb.vel, dt);
+        if (fb.mesh.position.y <= 0.08) {
+          const hit = fb.mesh.position.clone(); hit.y = 0.08;
+          scene.remove(fb.mesh); fallingBaubles.splice(i, 1);
+          spawnSoftShards(hit, false);
+          AudioEngine.playMissShard();
+        }
+      }
+
+      snowShards.forEach((s) => {
+        if (s.settled) return;
+        s.vel.y -= 4.2 * dt; s.mesh.position.addScaledVector(s.vel, dt); s.mesh.rotation.x += dt * 4;
+        if (s.mesh.position.y <= 0.025) { s.mesh.position.y = 0.025; s.settled = true; }
+      });
+
+      smokePuffs.forEach((puff) => {
+        puff.userData.phase = (puff.userData.phase + dt * 0.16) % 1;
+        const p = puff.userData.phase, o = puff.userData.origin;
+        puff.position.set(o.x + Math.sin(t * 1.2 + p * 5) * 0.12 + p * 0.3, o.y + p * 1.5, o.z);
+        const sc = 0.2 + p * 0.6; puff.scale.set(sc, sc, 1); puff.material.opacity = Math.sin(p * Math.PI) * 0.36;
+      });
+
+      if (finaleActive) {
+        finaleProgress = Math.min(1, finaleProgress + dt * 0.65);
+        garlandBulbs.forEach((b) => b.scale.setScalar(0.85 + 0.35 * Math.sin(t * 3.8 + b.userData.phase)));
+        if (treeStarMesh) treeStarMesh.rotation.y += dt * 0.7;
+        if (treeStarLight) treeStarLight.intensity = 0.8 + finaleProgress * 4.5;
+        if (garlandCoreLight) garlandCoreLight.intensity = finaleProgress * 3.8;
+        if (mainGiftLidPivot) mainGiftLidPivot.rotation.x = -finaleProgress * 1.3;
+        if (mainGiftGlowLight) mainGiftGlowLight.intensity = finaleProgress * 3.5;
+        if (finaleSparkles) finaleSparkles.rotation.y += dt * 0.55;
+      }
+
+      [[snowFar, 0.42, 0.12], [snowNear, 0.80, 0.22]].forEach(([pts, spd, sw]) => {
+        if (!pts) return;
+        const pos = pts.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let y = pos.getY(i) - spd * dt;
+          let x = pos.getX(i) + Math.sin(t * 0.8 + i) * sw * dt;
+          if (y < 0) y = 7.2;
+          pos.setY(i, y); pos.setX(i, x);
+        }
+        pos.needsUpdate = true;
+      });
+
+      if (starField) starField.rotation.y = t * 0.012;
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 5. UI, УМНЫЙ РЕЙТИНГ ТОП-5 И ЗАВЕРШЕНИЕ ЗАДАНИЙ
+    // =========================================================================
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2900);
+    }
+
+    function navigateTo(screenName) {
+      currentScreen = screenName;
+      document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+      const target = document.getElementById(`screen-${screenName}`);
+      if (target) target.classList.add('active');
+
+      const showNav = ['calendar', 'tree', 'gifts', 'community', 'profile'].includes(screenName);
+      document.getElementById('bottom-nav').classList.toggle('visible', showNav);
+      document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === screenName));
+
+      if (screenName === 'calendar') {
+        if (controls) controls.autoRotate = false;
+        switchCameraPreset('overview');
+      } else if (screenName === 'tree') {
+        switchCameraPreset('tree');
+      }
+
+      renderUI();
+    }
+
+    function renderBaubleSVG(intact) {
+      if (intact) {
+        return `<svg viewBox="0 0 28 28" width="20" height="20">
+          <defs><radialGradient id="bg" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="#E04854"/><stop offset="55%" stop-color="#9E1F28"/><stop offset="100%" stop-color="#4A0A10"/></radialGradient></defs>
+          <rect x="11.5" y="2" width="5" height="3.5" rx="1" fill="#E8C07D"/>
+          <circle cx="14" cy="16" r="10" fill="url(#bg)" stroke="#E8C07D" stroke-width="0.9"/>
+          <circle cx="10.5" cy="12" r="2.2" fill="rgba(255,255,255,0.45)"/>
+        </svg>`;
+      }
+      return `<svg viewBox="0 0 28 28" width="20" height="20">
+        <rect x="11.5" y="2" width="5" height="3.5" rx="1" fill="rgba(184,134,59,0.4)"/>
+        <circle cx="14" cy="16" r="9.5" fill="rgba(7,22,16,0.35)" stroke="rgba(184,134,59,0.55)" stroke-width="1.2" stroke-dasharray="3 2"/>
+        <path d="M9 14l4 3 3-4 4 3" fill="none" stroke="rgba(232,192,125,0.55)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    }
+
+    function buildSmartLeaderboard() {
+      const doneCount = state.completedDays.length;
+      const participants = [
+        { name: userName,     days: doneCount,                   lives: state.livesLeft, isMe: true },
+        { name: 'Алина К.',   days: doneCount,                   lives: 4,               isMe: false },
+        { name: 'Бермет Т.',  days: doneCount,                   lives: 4,               isMe: false },
+        { name: 'Мадина С.',  days: Math.max(0, doneCount - 1),  lives: 4,               isMe: false },
+        { name: 'Эльнура М.', days: doneCount,                   lives: 3,               isMe: false }
+      ];
+
+      participants.sort((a, b) => {
+        if (b.lives !== a.lives) return b.lives - a.lives;
+        if (b.days !== a.days) return b.days - a.days;
+        if (a.isMe && !b.isMe) return -1;
+        if (!a.isMe && b.isMe) return 1;
+        return 0;
+      });
+      return participants.slice(0, 5);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function renderUI() {
+      const doneCount = state.completedDays.length;
+      const curDay = state.currentDay;
+      const meta = TASKS_META[curDay - 1];
+      const curDone = state.completedDays.includes(curDay);
+
+      document.getElementById('hud-points-val').textContent = state.points;
+      document.getElementById('tree-points-val').textContent = state.points;
+      document.getElementById('hud-day-text').textContent = `День ${curDay} из 10`;
+      document.getElementById('hud-progress-fill').style.width = `${(doneCount / 10) * 100}%`;
+
+      const baublesEl = document.getElementById('hud-baubles');
+      baublesEl.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const d = document.createElement('div');
+        const intact = i < state.livesLeft;
+        d.className = `life-bauble${intact ? '' : ' lost'}`;
+        d.innerHTML = renderBaubleSVG(intact);
+        baublesEl.appendChild(d);
+      }
+
+      if (doneCount >= 10) {
+        document.getElementById('today-kicker').textContent = 'КАЛЕНДАРЬ ЗАВЕРШЁН';
+        document.getElementById('today-title').textContent = 'Ёлочка, гори!';
+        document.getElementById('today-sub').textContent = 'Все 10 игрушек на ёлке — откройте подарок';
+        document.getElementById('btn-open-today-text').textContent = 'Смотреть финал';
+      } else if (curDone) {
+        document.getElementById('today-kicker').textContent = `ДЕНЬ ${curDay} ВЫПОЛНЕН`;
+        document.getElementById('today-title').textContent = meta.title;
+        document.getElementById('today-sub').textContent = curDay < 10 ? `Окошко ${curDay + 1} откроется завтра (1 задание в день)` : 'Все задания открыты';
+        document.getElementById('btn-open-today-text').textContent = 'Пересмотреть урок';
+      } else {
+        document.getElementById('today-kicker').textContent = `СЕГОДНЯШНЕЕ ЗАДАНИЕ · ДЕНЬ ${curDay}`;
+        document.getElementById('today-title').textContent = meta.title;
+        document.getElementById('today-sub').textContent = meta.sub;
+        document.getElementById('btn-open-today-text').textContent = 'Открыть задание';
+      }
+
+      const isFinale = doneCount >= 10;
+      document.getElementById('tree-screen-title').textContent = isFinale ? 'Ёлочка, гори!' : 'Праздничная ёлка';
+      document.getElementById('tree-screen-sub').textContent = isFinale
+        ? 'Вы прошли весь календарь! Под ёлкой вас ждёт подарок.'
+        : `Собрано игрушек: ${doneCount} из 10 · Вращайте на 360°`;
+      document.getElementById('tree-count-badge').textContent = `${doneCount} / 10 игрушек`;
+      document.getElementById('finale-gift-preview').classList.toggle('visible', isFinale);
+
+      const finaleCoursesEl = document.getElementById('finale-courses-list');
+      if (finaleCoursesEl) {
+        finaleCoursesEl.innerHTML = MINI_COURSES.map((courseName, idx) => {
+          const eligible = (idx + 1) <= state.livesLeft;
+          return `<li style="padding:5px 8px;border-radius:10px;background:var(--row-bg);border:1px solid var(--surface-glass-border);opacity:${eligible ? '1' : '0.48'};text-align:left;line-height:1.25;">${courseName}</li>`;
+        }).join('');
+      }
+
+      const giftsList = document.getElementById('gifts-list');
+      giftsList.innerHTML = '';
+      MINI_COURSES.forEach((courseName, idx) => {
+        const i = idx + 1;
+        const eligible = i <= state.livesLeft;
+        const card = document.createElement('div');
+        card.className = 'glass-card course-card';
+        card.innerHTML = `
+          <div>
+            <h3>${courseName}</h3>
+            <p>Мини-курс на платформе «Мээримдүү». Доступ выдаётся командой вручную.</p>
+            <div class="status-chip ${eligible ? 'eligible' : 'lost'}">
+              ${eligible ? 'Право сохранено · Ручная выдача' : 'Шарик потерян при пропуске'}
+            </div>
+          </div>
+          <div style="flex-shrink:0;">${renderBaubleSVG(eligible)}</div>
+        `;
+        giftsList.appendChild(card);
+      });
+
+      document.getElementById('points-screen-balance').textContent = state.points;
+      const ledgerEl = document.getElementById('points-ledger');
+      ledgerEl.innerHTML = state.ledger.length === 0
+        ? `<div style="padding:14px 0;text-align:center;font-size:11.5px;color:var(--text-secondary);">Начислений пока нет.</div>`
+        : state.ledger.slice().reverse().map((item) => `
+          <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--surface-glass-border);font-size:12px;">
+            <div><div style="font-weight:600;">${escapeHtml(item.reason)}</div><div style="font-size:10px;color:var(--text-secondary);">${escapeHtml(item.time)}</div></div>
+            <strong style="color:var(--accent-gold-strong);">+${item.amount}</strong>
+          </div>`).join('');
+
+      const lbEl = document.getElementById('leaderboard-list');
+      const top5 = buildSmartLeaderboard();
+      lbEl.innerHTML = top5.map((u, idx) => {
+        const rankClass = idx === 0 ? 'top1' : idx === 1 ? 'top2' : idx === 2 ? 'top3' : '';
+        const crownSvg = idx === 0
+          ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M2 18h20v2H2v-2zm0-12l5 5 5-7 5 7 5-5-2 10H4L2 6z"/></svg>`
+          : String(idx + 1);
+        return `
+          <div class="lb-row${u.isMe ? ' me' : ''}">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="lb-rank ${rankClass}">${crownSvg}</div>
+              <div>
+                <div style="font-size:12.5px;font-weight:${u.isMe ? '700' : '600'};">
+                  ${escapeHtml(u.name)}${u.isMe ? '<span class="me-badge">Вы</span>' : ''}
+                </div>
+                <div style="font-size:10.5px;color:var(--text-secondary);">Выполнено: ${u.days} из 10</div>
+              </div>
+            </div>
+            <div style="font-size:11px;font-weight:700;color:var(--accent-gold-strong);">${u.lives} из 4</div>
+          </div>`;
+      }).join('');
+
+      document.getElementById('profile-user-name').textContent = `${userName} (Вы)`;
+      document.getElementById('profile-avatar-letter').textContent = userName.charAt(0).toUpperCase();
+      document.getElementById('profile-trajectory-badge').textContent =
+        `Траектория: ${state.trajectory === 'PREGNANCY' ? 'Беременность' : 'Послеродовое восстановление'}`;
+      document.getElementById('prof-done').textContent = `${doneCount} / 10`;
+      document.getElementById('prof-lives').textContent = `${state.livesLeft} / 4`;
+      document.getElementById('prof-points').textContent = state.points;
+      document.getElementById('prof-snowballs').textContent = `${state.snowballsAccepted} / 2`;
+
+      const diaryEl = document.getElementById('profile-diary-list');
+      const refKeys = Object.keys(state.reflections).sort((a, b) => Number(b) - Number(a));
+      diaryEl.innerHTML = refKeys.length === 0
+        ? `<div class="glass-card" style="padding:14px;font-size:11.5px;color:var(--text-secondary);text-align:center;">Ваши короткие заметки после практик будут бережно сохраняться здесь.</div>`
+        : refKeys.map((d) => {
+            const r = state.reflections[d];
+            return `
+              <div class="diary-item">
+                <div class="diary-meta"><span>День ${escapeHtml(d)}</span><span>${escapeHtml(r.time)}</span></div>
+                <div class="diary-text">${escapeHtml(r.text)}</div>
+              </div>`;
+          }).join('');
+
+      const swNotif = document.getElementById('switch-notif');
+      swNotif.classList.toggle('on', state.notifications);
+      swNotif.setAttribute('aria-checked', String(state.notifications));
+
+      const qaGraceBtn = document.getElementById('qa-grace-toggle');
+      if (qaGraceBtn) {
+        qaGraceBtn.classList.toggle('active-qa', state.graceModeActive);
+        qaGraceBtn.textContent = state.graceModeActive
+          ? 'Льготные +12ч: ВКЛ (нажмите, чтобы выкл.)'
+          : 'Режим льготных +12ч (Куранты)';
+      }
+      updateSoundUI();
+    }
+
+    function openTaskScreen(day) {
+      activeTaskDay = day;
+      const meta = TASKS_META[day - 1];
+      const isDone = state.completedDays.includes(day);
+      const savedRef = state.reflections[day];
+
+      AudioEngine.playDoorOpen();
+
+      document.getElementById('task-header-day').textContent = `День ${day} из 10`;
+      document.getElementById('task-title').textContent = meta.title;
+      document.getElementById('task-subtitle').textContent = meta.sub;
+      document.getElementById('task-toy-label').textContent = meta.toyName;
+
+      const input = document.getElementById('reflection-input');
+      input.value = savedRef ? savedRef.text : '';
+      input.disabled = isDone;
+      document.getElementById('reflection-char-count').textContent = `${input.value.length} / 280`;
+      document.getElementById('reflection-alert').classList.remove('show');
+      document.getElementById('reflection-box').classList.remove('needs-attention');
+
+      document.querySelectorAll('.mood-chip').forEach((ch) => {
+        ch.classList.remove('selected');
+        ch.disabled = isDone;
+      });
+
+      const btn = document.getElementById('btn-complete-task');
+      const lbl = document.getElementById('btn-complete-label');
+      btn.disabled = isDone;
+      lbl.textContent = isDone ? 'Задание выполнено (доступно для пересмотра)' : 'Я выполнила задание';
+
+      clearInterval(videoDemoTimer);
+      document.getElementById('video-progress-fill').style.width = '0%';
+      document.getElementById('video-status-text').textContent = 'Нажмите для демо-просмотра урока';
+      navigateTo('task');
+    }
+
+    function completeTask() {
+      try {
+        const day = activeTaskDay;
+        if (state.completedDays.includes(day)) {
+          navigateTo('calendar');
+          return;
+        }
+
+        const input = document.getElementById('reflection-input');
+        const text = input.value.trim();
+
+        if (text.length === 0) {
+          document.getElementById('reflection-alert').classList.add('show');
+          document.getElementById('reflection-box').classList.add('needs-attention');
+          input.focus();
+          return;
+        }
+
+        const timeStr = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        state.completedDays.push(day);
+        state.reflections[day] = { text, time: timeStr };
+
+        if (!state.ledger.some((l) => l.day === day)) {
+          state.points += POINTS_PER_TASK;
+          state.ledger.push({ day, amount: POINTS_PER_TASK, reason: `Задание · День ${day}`, time: timeStr });
+        }
+        saveState();
+
+        AudioEngine.playTaskComplete();
+        navigateTo('calendar');
+
+        setTimeout(() => {
+          try {
+            AudioEngine.playToyFlight();
+            sync3DWithState(day);
+            showToast('Задание выполнено! Игрушка украсила ёлочку');
+
+            if (state.snowballsShown < 2 && (day === 2 || day === 6)) {
+              setTimeout(() => showSnowballOrb(), 2300);
+            }
+            if (state.completedDays.length >= 10) {
+              setTimeout(() => {
+                AudioEngine.playChimes();
+                navigateTo('tree');
+                showToast('Ёлочка, гори! Все 10 игрушек на месте!');
+              }, 1900);
+            }
+          } catch (err) {
+            console.error('3D animation error:', err);
+            showToast('Задание выполнено! Прогресс сохранён');
+          }
+        }, 150);
+      } catch (err) {
+        console.error('completeTask error:', err);
+        navigateTo('calendar');
+        showToast('Задание выполнено!');
+      }
+    }
+
+    function showSnowballOrb(force = false) {
+      if (!force && state.snowballsShown >= 2) return;
+      activeSnowballIndex = state.snowballsShown % SNOWBALL_TASKS.length;
+      document.getElementById('snowball-orb').classList.add('visible');
+      AudioEngine.playSnowball();
+      showToast('Прилетел неожиданный снежок заботы!');
+    }
+
+    function openModal(id) {
+      document.getElementById('modal-backdrop').classList.add('open');
+      document.getElementById(id).classList.add('open');
+    }
+    function closeAllModals() {
+      document.getElementById('modal-backdrop').classList.remove('open');
+      document.querySelectorAll('.modal-sheet').forEach((m) => m.classList.remove('open'));
+    }
+
+    // =========================================================================
+    // 6. ПРИВЯЗКА ВСЕХ СОБЫТИЙ
+    // =========================================================================
+    function bindEvents() {
+      document.querySelectorAll('.trajectory-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.trajectory-card').forEach((c) => c.classList.remove('selected'));
+          card.classList.add('selected');
+          state.trajectory = card.dataset.trajectory;
+        });
+      });
+
+      document.getElementById('btn-start-journey').addEventListener('click', () => {
+        state.onboarded = true; saveState(); navigateTo('calendar');
+      });
+
+      document.querySelectorAll('.nav-item').forEach((btn) => {
+        btn.addEventListener('click', () => navigateTo(btn.dataset.tab));
+      });
+
+      document.getElementById('btn-top-points').addEventListener('click', () => navigateTo('points'));
+      document.getElementById('btn-tree-points').addEventListener('click', () => navigateTo('points'));
+      document.getElementById('btn-points-back').addEventListener('click', () => navigateTo('calendar'));
+      document.getElementById('prof-points-card').addEventListener('click', () => navigateTo('points'));
+      document.getElementById('btn-reset-cam-cal').addEventListener('click', () => switchCameraPreset('overview'));
+
+      document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+        state.theme = state.theme === 'day' ? 'evening' : 'day';
+        saveState();
+        applyUITheme();
+        showToast(state.theme === 'day' ? 'Дневной режим: морозное зимнее утро' : 'Вечерний режим: уютная сказка');
+      });
+
+      const toggleSoundHandler = () => {
+        const next = !state.soundEnabled;
+        AudioEngine.setEnabled(next);
+        showToast(next ? 'Звук и музыка включены (30%)' : 'Звук выключен');
+      };
+      document.getElementById('btn-sound-toggle').addEventListener('click', toggleSoundHandler);
+      document.getElementById('switch-sound').addEventListener('click', toggleSoundHandler);
+
+      document.getElementById('btn-open-today').addEventListener('click', () => {
+        if (state.completedDays.length >= 10) navigateTo('tree');
+        else openTaskScreen(state.currentDay);
+      });
+
+      document.getElementById('btn-task-back').addEventListener('click', () => navigateTo('calendar'));
+      document.getElementById('btn-task-close').addEventListener('click', () => navigateTo('calendar'));
+      document.getElementById('btn-return-later').addEventListener('click', () => navigateTo('calendar'));
+      document.getElementById('btn-complete-task').addEventListener('click', completeTask);
+
+      document.querySelectorAll('.mood-chip').forEach((ch) => {
+        ch.addEventListener('click', () => {
+          const input = document.getElementById('reflection-input');
+          input.value = ch.dataset.text;
+          document.getElementById('reflection-char-count').textContent = `${input.value.length} / 280`;
+          document.getElementById('reflection-alert').classList.remove('show');
+          document.getElementById('reflection-box').classList.remove('needs-attention');
+          document.querySelectorAll('.mood-chip').forEach((c) => c.classList.toggle('selected', c === ch));
+        });
+      });
+
+      document.getElementById('reflection-input').addEventListener('input', (e) => {
+        document.getElementById('reflection-char-count').textContent = `${e.target.value.length} / 280`;
+        if (e.target.value.trim().length > 0) {
+          document.getElementById('reflection-alert').classList.remove('show');
+          document.getElementById('reflection-box').classList.remove('needs-attention');
+        }
+      });
+
+      document.getElementById('demo-video-box').addEventListener('click', () => {
+        clearInterval(videoDemoTimer);
+        let p = 0;
+        document.getElementById('video-status-text').textContent = 'Воспроизведение демо-урока...';
+        videoDemoTimer = setInterval(() => {
+          p += 10;
+          document.getElementById('video-progress-fill').style.width = `${p}%`;
+          if (p >= 100) { clearInterval(videoDemoTimer); document.getElementById('video-status-text').textContent = 'Урок просмотрен'; }
+        }, 220);
+      });
+
+      document.getElementById('snowball-orb').addEventListener('click', () => {
+        document.getElementById('snowball-task-text').textContent = SNOWBALL_TASKS[activeSnowballIndex];
+        openModal('snowball-modal');
+      });
+
+      document.getElementById('btn-snowball-accept').addEventListener('click', () => {
+        closeAllModals();
+        document.getElementById('snowball-orb').classList.remove('visible');
+        state.snowballsShown = Math.min(2, state.snowballsShown + 1);
+        state.snowballsAccepted = Math.min(2, state.snowballsAccepted + 1);
+        state.points += POINTS_PER_SNOWBALL;
+        state.ledger.push({
+          day: `snowball_${state.snowballsAccepted}`,
+          amount: POINTS_PER_SNOWBALL,
+          reason: 'Снежок заботы (мини-практика)',
+          time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+        });
+        saveState(); renderUI();
+        AudioEngine.playSnowball();
+        showToast(`Спасибо за заботу о себе! +${POINTS_PER_SNOWBALL} баллов`);
+      });
+
+      document.getElementById('btn-snowball-decline').addEventListener('click', () => {
+        closeAllModals();
+        document.getElementById('snowball-orb').classList.remove('visible');
+        state.snowballsShown = Math.min(2, state.snowballsShown + 1);
+        saveState();
+        showToast('Снежок мягко растаял — отдыхайте в своём ритме');
+      });
+
+      document.getElementById('btn-tree-autorotate').addEventListener('click', (e) => {
+        if (!controls) return;
+        controls.autoRotate = !controls.autoRotate;
+        controls.autoRotateSpeed = 1.0;
+        e.target.textContent = controls.autoRotate ? 'Стоп вращения' : 'Автовращение';
+      });
+      document.getElementById('btn-tree-reset').addEventListener('click', () => switchCameraPreset('tree'));
+      document.getElementById('btn-go-gifts-from-finale').addEventListener('click', () => navigateTo('gifts'));
+      document.getElementById('btn-open-tg-group').addEventListener('click', () => showToast('Переход в Telegram-группу «Мээримдүү»'));
+
+      document.getElementById('switch-notif').addEventListener('click', () => {
+        state.notifications = !state.notifications; saveState(); renderUI();
+      });
+      document.getElementById('btn-change-trajectory').addEventListener('click', () => {
+        state.trajectory = state.trajectory === 'PREGNANCY' ? 'POSTPARTUM' : 'PREGNANCY';
+        saveState(); renderUI(); showToast('Траектория обновлена');
+      });
+
+      // QA-панель
+      document.getElementById('btn-qa-toggle').addEventListener('click', () => openModal('qa-drawer'));
+      document.getElementById('modal-backdrop').addEventListener('click', closeAllModals);
+
+      document.getElementById('qa-next-day').addEventListener('click', () => {
+        closeAllModals();
+        if (state.currentDay < 10) {
+          state.currentDay += 1;
+          saveState(); sync3DWithState(null); renderUI();
+          AudioEngine.playChimes();
+          showToast(`Наступил День ${state.currentDay} — открылось новое окошко!`);
+        } else {
+          showToast('Уже открыты все 10 дней календаря');
+        }
+      });
+
+      document.getElementById('qa-grace-toggle').addEventListener('click', () => {
+        closeAllModals();
+        state.graceModeActive = !state.graceModeActive;
+        if (state.graceModeActive) {
+          state.graceRemainingSec = 11 * 3600 + 45 * 60;
+        }
+        saveState();
+        updateChimesClockTexture(1);
+        renderUI();
+        AudioEngine.playChimes();
+        showToast(state.graceModeActive
+          ? 'Куранты: включён режим льготных +12ч (11 ч 45 мин)'
+          : 'Куранты: возвращён режим времени Бишкека (UTC+6)');
+      });
+
+      document.getElementById('qa-miss-day').addEventListener('click', () => {
+        closeAllModals();
+        const day = state.currentDay;
+        if (state.completedDays.includes(day) || state.missedDays.includes(day)) {
+          showToast(`День ${day} уже закрыт — нажмите «+1 день»`);
+          return;
+        }
+        state.missedDays.push(day);
+        if (state.livesLeft > 0) state.livesLeft -= 1;
+        saveState(); sync3DWithState(null); spawnMissedBaubleAnimation(day); renderUI();
+        showToast(`Пропуск дня ${day}: шарик разбился в снегу у домика`);
+      });
+
+      document.getElementById('qa-throw-snowball').addEventListener('click', () => {
+        closeAllModals();
+        navigateTo('calendar');
+        showSnowballOrb(true);
+      });
+
+      document.getElementById('qa-finale').addEventListener('click', () => {
+        closeAllModals();
+        state.currentDay = 10;
+        state.completedDays = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        state.points = Math.max(state.points, 10 * POINTS_PER_TASK);
+        saveState(); sync3DWithState(null); navigateTo('tree');
+        AudioEngine.playChimes();
+        showToast('Финал 10/10 активирован: «Ёлочка, гори!»');
+      });
+
+      document.getElementById('qa-onboarding').addEventListener('click', () => {
+        closeAllModals();
+        navigateTo('onboarding');
+      });
+
+      document.getElementById('qa-reset').addEventListener('click', () => {
+        closeAllModals();
+        const prevSound = state.soundEnabled;
+        state = getDefaultState();
+        state.soundEnabled = prevSound;
+        saveState();
+        document.getElementById('snowball-orb').classList.remove('visible');
+        snowShards.forEach((s) => scene.remove(s.mesh)); snowShards.length = 0;
+        updateChimesClockTexture(0);
+        applyUITheme(); sync3DWithState(null); navigateTo('calendar');
+        showToast('Сброс: День 1, ёлка не наряжена');
+      });
+    }
+
+    // Надёжный запуск без window.onload
+    let appBooted = false;
+    function bootApp() {
+      if (appBooted) return;
+      appBooted = true;
+      initTelegramWebApp();
+      bindEvents();
+      applyUITheme();
+      updateSoundUI();
+      navigateTo('calendar');
+      try {
+        init3D();
+      } catch (err) {
+        console.error('3D init error:', err);
+        fallbackEl.style.display = 'flex';
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
+  </script>
+</body>
+</html>
